@@ -11,7 +11,7 @@ Application React + Vite + Supabase, prévue pour un déploiement Cloudflare Pag
 - Aucun secret `service_role` dans le navigateur.
 
 ## Configuration locale
-1. Installer Node.js 20+.
+1. Installer Node.js 20+..
 2. Décompresser le projet.
 3. Copier `.env.example` vers `.env.local`.
 4. Renseigner l'URL Supabase et la clé publishable/anon du projet TANNAYT.
