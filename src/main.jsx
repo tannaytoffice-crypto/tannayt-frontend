@@ -61,18 +61,7 @@ function App() {
     if (!w.error) setWorkflows(w.data || []);
   }
 
-  async function loadPrivate(user) {
-    const [p, r, pr, n] = await Promise.all([
-      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabase.from("client_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }),
-      supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
-      supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8)
-    ]);
-    if (!p.error) setProfile(p.data);
-    if (!r.error) setRequests(r.data || []);
-    if (!pr.error) setProjects(pr.data || []);
-    if (!n.error) setNotifications(n.data || []);
-  }
+  
 
   async function signOut() { await supabase.auth.signOut(); setPage("home"); }
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
