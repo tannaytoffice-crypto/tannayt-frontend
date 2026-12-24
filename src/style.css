@@ -72,3 +72,65 @@ footer{background:#0b1b30}
   .hero{background:radial-gradient(circle at 80% 40%,#efe6d2 0,transparent 38%),#f8f6f0}
   .hero h1{color:#10243f}
 }
+
+
+/* TANNAYT — PRÉSENTATION MAJESTUEUSE DU PDG */
+.pdg-page{padding-top:65px}
+.pdg-hero{
+  display:grid;
+  grid-template-columns:1.15fr .85fr;
+  align-items:center;
+  gap:55px;
+  padding:55px 0 85px;
+}
+.pdg-intro h1{
+  font:800 clamp(42px,6vw,76px)/1.05 Manrope,sans-serif;
+  letter-spacing:-3px;
+  color:#10243f;
+  margin:25px 0;
+}
+.pdg-intro h1 em{font-style:normal;color:#b18a45}
+.pdg-lead{font-size:16px;line-height:1.9;color:#66758a;max-width:620px;margin-bottom:30px}
+.pdg-photo-placeholder{
+  min-height:420px;
+  display:grid;
+  place-items:center;
+  padding:25px;
+  background:linear-gradient(145deg,#10243f,#1b3a5d);
+  border:1px solid #c9a45c;
+  border-radius:4px;
+  box-shadow:0 25px 65px #10243f25;
+}
+.pdg-photo-frame{
+  width:100%;
+  min-height:350px;
+  border:1px dashed #d8b66d;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:15px;
+  color:#e5c98e;
+  text-align:center;
+  letter-spacing:3px;
+  font:800 20px Manrope;
+}
+.pdg-photo-frame small{font:500 11px 'DM Sans',sans-serif;letter-spacing:1px;color:#e5dcc9}
+.pdg-profile{padding:65px 0}
+.pdg-profile h2{font-size:clamp(30px,4vw,46px);margin:20px 0 35px}
+.pdg-profile .feature-card{border-radius:3px;padding:30px;min-height:220px}
+.pdg-profile .feature-card h3{font-size:19px}
+.pdg-profile .feature-card p{font-size:13px;line-height:1.9}
+.pdg-vision{margin:35px 0;border:1px solid #c9a45c}
+.pdg-vision h2{font-size:clamp(30px,4vw,48px);line-height:1.2}
+@media(max-width:650px){
+  .pdg-page{padding-top:40px}
+  .pdg-hero{grid-template-columns:1fr;gap:30px;padding:35px 0 55px}
+  .pdg-intro h1{font-size:43px;letter-spacing:-2px}
+  .pdg-lead{font-size:14px}
+  .pdg-photo-placeholder{min-height:310px}
+  .pdg-photo-frame{min-height:260px}
+  .pdg-profile{padding:35px 0}
+  .pdg-profile .feature-grid{grid-template-columns:1fr}
+}
+
