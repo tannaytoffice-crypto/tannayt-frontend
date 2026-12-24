@@ -200,7 +200,7 @@ function RequestModal({close,selected,user,onLogin,toast}) {
     if(!user) return onLogin();
     if(!supabase) return toast("Supabase n’est pas configuré.");
     setBusy(true);
-    const {error}=await supabase.from("client_requests").insert({user_id:user.id,service_id:selected?.id||null,title:title.trim(),details:details.trim(),preferred_channel:channel,status:"submitted""});
+    const {error}=await supabase.from("client_requests").insert({user_id:user.id,service_id:selected?.id||null,title:title.trim(),details:details.trim(),preferred_channel:channel,status:"submitted"});
     setBusy(false);
     if(error) return toast(error.message);
     toast("Votre demande a bien été enregistrée."); close();
