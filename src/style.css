@@ -134,3 +134,28 @@ footer{background:#0b1b30}
   .pdg-profile .feature-grid{grid-template-columns:1fr}
 }
 
+
+
+/* TANNAYT — TYPOGRAPHIE PREMIUM GLOBALE */
+body{font-size:16px}
+.desktop-nav button,.mobile-nav button{font-size:15px}
+.brand b{font-size:21px;letter-spacing:2.5px}
+.solid-btn,.outline-btn,.light-btn{font-size:15px;padding:15px 23px}
+.hero h1{font-size:clamp(48px,6vw,82px);line-height:1.08}
+.hero-lead,.pdg-lead{font-size:18px;line-height:1.85}
+.section h2,.dark-band h2{font-size:clamp(32px,4vw,48px)}
+.feature-card h3,.offer-content h3{font-size:21px}
+.feature-card p,.offer-content p{font-size:15px;line-height:1.85}
+.page-subtitle{font-size:17px;line-height:1.85}
+.eyebrow{font-size:12px;letter-spacing:2.5px}
+.offer-content{padding:24px}
+.feature-card{padding:30px}
+@media(max-width:650px){
+  .hero h1{font-size:46px}
+  .hero-lead,.pdg-lead{font-size:16px}
+  .section h2,.dark-band h2{font-size:32px}
+  .feature-card h3,.offer-content h3{font-size:20px}
+  .feature-card p,.offer-content p{font-size:15px}
+  .page-subtitle{font-size:16px}
+}
+
