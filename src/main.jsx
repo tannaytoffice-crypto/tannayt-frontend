@@ -87,7 +87,7 @@ function App() {
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => setPage("home")} aria-label="Accueil TANNAYT">
-        <span className="brand-mark">T</span><span><b>TANNAYT</b><small>INTELLIGENCE EN ACTION</small></span>
+        <span className="brand-mark brand-emblem"><span>T</span></span>
       </button>
       <nav className="desktop-nav">{nav.map(([id,label]) => <button key={id} className={page===id?"active":""} onClick={()=>setPage(id)}>{label}</button>)}</nav>
       <div className="top-actions">
