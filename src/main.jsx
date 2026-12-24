@@ -64,6 +64,21 @@ function App() {
   
 
   async function signOut() { await supabase.auth.signOut(); setPage("home"); }
+  async function loadPrivate(user) {
+    const p = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+    if (!p.error) setProfile(p.data);
+    let requestsQuery = supabase.from("client_requests").select("*").order("created_at", { ascending: false });
+    if (p.data?.role !== "pdg") requestsQuery = requestsQuery.eq("user_id", user.id);
+    const [r, pr, n] = await Promise.all([
+      requestsQuery,
+      supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
+      supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8)
+    ]);
+    if (!r.error) setRequests(r.data || []);
+    if (!pr.error) setProjects(pr.data || []);
+    if (!n.error) setNotifications(n.data || []);
+  }
+
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
 
   const nav = [
@@ -169,7 +184,8 @@ function AuthModal({close,onDone,toast}) {
   }
   return <Modal close={close}><div className="modal-kicker">VOTRE ESPACE TANNAYT</div><h2>{mode==="login"?"Content de vous revoir.":"Créer votre compte"}</h2><p className="modal-desc">Accédez à vos demandes et au suivi de vos projets.</p>
     <form onSubmit={submit} className="form-stack">
-      {mode==="signup"&&<><Field label="Nom complet" value={name} onChange={setName} required/><Field label="Téléphone" value={phone} onChange={setPhone}/></>}
+    const {error}=await supabase.from("client_requests").insert({user_id:user.id,service_id:selected?.id||null,title:title.trim(),details:details.trim(),preferred_channel:channel,status:"submitted"});
+
       <Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/><Field label="Mot de passe" value={password} onChange={setPassword} type="password" required/>
       {mode==="signup"&&<><label className="checkline"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> J’accepte les conditions générales d’utilisation.</label><label className="checkline"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> J’accepte de recevoir des informations et actualités TANNAYT. (Facultatif)</label></>}
       <button className="solid-btn full" disabled={busy}>{busy?"Patientez…":mode==="login"?"Se connecter":"Créer mon compte"} <ArrowRight size={17}/></button>
