@@ -146,6 +146,53 @@ function Home({services, formations, onNavigate, onRequest}) {
   </>;
 }
 
+function PdgPresentation({onRequest}) {
+  return <section className="section pdg-page">
+    <div className="eyebrow">TANNAYT · DIRECTION GÉNÉRALE</div>
+    <div className="pdg-hero">
+      <div className="pdg-intro">
+        <div className="eyebrow">LE FONDATEUR · LE VISIONNAIRE</div>
+        <h1>Une vision. Une méthode. <em>Une ambition.</em></h1>
+        <p className="pdg-lead">
+          À la tête de TANNAYT, le PDG porte une vision tournée vers
+          l'innovation, l'entrepreneuriat, la transmission des compétences
+          et la transformation numérique en Afrique.
+        </p>
+        <button className="solid-btn" onClick={onRequest}>
+          Contacter la direction <ArrowRight size={18}/>
+        </button>
+      </div>
+      <div className="pdg-photo-placeholder">
+        <div className="pdg-photo-frame">
+          <span>PHOTO DU PDG</span>
+          <small>Emplacement réservé · Photo modifiable</small>
+        </div>
+      </div>
+    </div>
+
+    <div className="pdg-profile">
+      <div className="eyebrow">PROFIL & COMPÉTENCES</div>
+      <h2>Diriger, construire et transmettre.</h2>
+      <div className="feature-grid">
+        <Feature n="01" title="Leadership & vision" text="Définir une direction claire, organiser les priorités et conduire les projets vers des objectifs concrets."/>
+        <Feature n="02" title="Entrepreneuriat" text="Identifier les opportunités, structurer les activités et transformer les idées en projets réalisables."/>
+        <Feature n="03" title="Développement commercial" text="Comprendre les clients, maîtriser la vente et développer des stratégies de croissance."/>
+        <Feature n="04" title="Intelligence artificielle" text="Explorer les usages de l'IA et concevoir des solutions utiles pour les entrepreneurs et les organisations."/>
+        <Feature n="05" title="Automatisation & numérique" text="Penser des systèmes numériques pour simplifier les opérations et améliorer l'efficacité."/>
+        <Feature n="06" title="Formation & transmission" text="Partager les méthodes, développer les compétences et encourager l'autonomie professionnelle."/>
+      </div>
+    </div>
+
+    <div className="dark-band pdg-vision">
+      <div>
+        <div className="eyebrow light">SA VISION</div>
+        <h2>Faire de l'innovation un levier de progrès accessible.</h2>
+        <p>Construire des solutions adaptées aux réalités africaines, accompagner les talents et contribuer à l'émergence d'entreprises plus fortes et mieux organisées.</p>
+      </div>
+    </div>
+  </section>;
+}
+
 function Feature({icon,n,title,text}) { return <article className="feature-card"><div className="feature-top">{icon}<span>{n}</span></div><h3>{title}</h3><p>{text}</p></article>; }
 
 function Catalog({title,subtitle,items,kind,onRequest}) {
