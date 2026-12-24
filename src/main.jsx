@@ -81,8 +81,7 @@ function App() {
 
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
 
-  const nav = [
-    ["home","Accueil"],["services","Services"],["formations","Formations"],["workflows","Solutions"]
+  ["home","Accueil"],["services","Services"],["formations","Formations"],["workflows","Solutions"],["pdg","Le PDG"]
   ];
 
   return <div className="app-shell">
