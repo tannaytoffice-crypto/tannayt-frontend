@@ -137,6 +137,47 @@ function Medias({ toast }) {
   </div>;
 }
 
+const PDG_TEXTS = [["actuel","Ce que je fais actuellement"],["parcours","Mon parcours"],["vision","Ma vision"],["competences","Mes compétences"],["formations","Formations que j’ai suivies"]];
+const PDG_LINKS = [["facebook","Facebook"],["tiktok","TikTok"],["youtube","YouTube"],["linkedin","LinkedIn"],["instagram","Instagram"]];
+
+function PdgSpace({ isPdg }) {
+  const [data, setData] = useState({}), [info, setInfo] = useState(""), [busy, setBusy] = useState(false), [caption, setCaption] = useState(""), [ready, setReady] = useState(false);
+  useEffect(() => { if (supabase) supabase.from("pdg_page").select("data").eq("id", 1).maybeSingle().then(({ data: row, error }) => { if (error) return setInfo(isPdg ? "Lecture impossible : " + error.message : ""); setData(row?.data || {}); setReady(true); }); }, [isPdg]);
+  async function save(next) {
+    setBusy(true);
+    const { error } = await supabase.from("pdg_page").upsert({ id: 1, data: next });
+    setBusy(false);
+    if (error) return setInfo("Enregistrement impossible : " + error.message);
+    setData(next); setInfo("Enregistré.");
+  }
+  async function addPhoto(input) {
+    const file = input.files[0]; input.value = "";
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) return setInfo("Photo trop lourde (20 Mo maximum).");
+    setBusy(true); setInfo("Envoi en cours…");
+    const path = `pdg/${Date.now()}.${file.name.split(".").pop().toLowerCase()}`;
+    const { error } = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
+    if (error) { setBusy(false); return setInfo("Envoi impossible : " + error.message); }
+    await save({ ...data, photos: [{ url: supabase.storage.from("media").getPublicUrl(path).data.publicUrl, caption }, ...(data.photos || [])] });
+    setCaption("");
+  }
+  const links = PDG_LINKS.filter(([k]) => /^https:\/\//i.test(data[k] || ""));
+  return <section className="section">
+    {PDG_TEXTS.filter(([k]) => data[k]).map(([k, label]) => <div className="panel" key={k}><h2>{label}</h2><p style={{ whiteSpace: "pre-line" }}>{data[k]}</p></div>)}
+    {!!data.photos?.length && <><h2>Mes moments</h2>{data.photos.map((ph) => <figure key={ph.url} style={{ margin: "0 0 24px" }}><img src={ph.url} alt={ph.caption || "Moment du PDG"} loading="lazy" style={{ width: "100%", maxWidth: 640 }} /><figcaption>{ph.caption}</figcaption>{isPdg && <button className="small-action" onClick={() => save({ ...data, photos: data.photos.filter((x) => x.url !== ph.url) })}>Retirer</button>}</figure>)}</>}
+    {!!links.length && <p>{links.map(([k, label]) => <a key={k} className="outline-btn" href={data[k]} target="_blank" rel="noopener noreferrer" style={{ marginRight: 8 }}>{label}</a>)}</p>}
+    {isPdg && <div className="panel"><h2>Modifier mon espace</h2><p role="status">{info}</p>
+      {ready && <><form className="form-stack" onSubmit={(e) => { e.preventDefault(); save(data); }}>
+        {PDG_TEXTS.map(([k, label]) => <label className="field" key={k}><span>{label}</span><textarea rows="4" value={data[k] || ""} onChange={(e) => setData({ ...data, [k]: e.target.value })} /></label>)}
+        {PDG_LINKS.map(([k, label]) => <label className="field" key={k}><span>Lien {label} (https://…)</span><input type="url" value={data[k] || ""} onChange={(e) => setData({ ...data, [k]: e.target.value })} /></label>)}
+        <button className="solid-btn" disabled={busy}>Enregistrer</button></form>
+        <label className="field"><span>Légende de la photo</span><input value={caption} onChange={(e) => setCaption(e.target.value)} /></label>
+        <label className="field"><span>Ajouter une photo</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(e) => addPhoto(e.target)} /></label></>}
+    </div>}
+    {!isPdg && info && <p>{info}</p>}
+  </section>;
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -238,7 +279,7 @@ function App() {
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} projects={projects} notifications={notifications} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
-      {page==="pdg" && <PdgPresentation onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
+      {page==="pdg" && <><PdgPresentation onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/><PdgSpace isPdg={!!session&&isPdg}/></>}
       {page==="admin" && session && isPdg && <AdminArea services={services} formations={formations} requests={requests} projects={projects} onRefresh={async()=>{await loadPublic();await loadPrivate(session.user)}} toast={toast}/>}
       {page==="admin" && session && !isPdg && <section className="section"><h2>Accès réservé</h2><p>Cette zone est réservée au compte PDG.</p></section>}
       {page==="account" && !session && <EmptyState title="Connectez-vous à votre espace" text="Votre espace client vous permet de suivre vos demandes et vos projets." action={()=>setAuthOpen(true)}/>}
