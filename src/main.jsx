@@ -103,6 +103,40 @@ function Domain({ index, services, formations, workflows, onRequest }) {
   return <>{groups.map(([title, items, kind]) => <Catalog key={title} title={title} subtitle={label} items={items} kind={kind} onRequest={onRequest} />)}</>;
 }
 
+const videoSeconds = (file) => new Promise((done) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => done(v.duration); v.onerror = () => done(0); v.src = URL.createObjectURL(file); });
+
+function Medias({ toast }) {
+  const [rows, setRows] = useState([]), [busy, setBusy] = useState(false), [info, setInfo] = useState("");
+  async function load() {
+    const [f, s] = await Promise.all([supabase.from("formations").select("*"), supabase.from("services").select("*")]);
+    setRows([...(f.data || []).map((x) => ({ ...x, table: "formations" })), ...(s.data || []).map((x) => ({ ...x, table: "services" }))]);
+  }
+  useEffect(() => { load(); }, []);
+  async function save(row, media) {
+    const { data, error } = await supabase.from(row.table).update({ media }).eq("id", row.id).select();
+    if (error || !data?.length) return setInfo("Enregistrement impossible : " + (error?.message || "accès refusé"));
+    setInfo("Enregistré. Actualisez la page publique."); await load();
+  }
+  async function add(row, input) {
+    const file = input.files[0]; input.value = "";
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) return setInfo("Fichier trop lourd (20 Mo maximum).");
+    if (file.type.startsWith("video/") && await videoSeconds(file) > 61) return setInfo("La vidéo doit durer 1 minute au maximum.");
+    setBusy(true); setInfo("Envoi en cours…");
+    const ext = file.name.split(".").pop().toLowerCase();
+    const path = `${row.table}/${row.id}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("media").upload(path, file, { contentType: file.type });
+    if (error) setInfo("Envoi impossible : " + error.message);
+    else await save(row, [...(row.media || []), supabase.storage.from("media").getPublicUrl(path).data.publicUrl]);
+    setBusy(false);
+  }
+  return <div className="panel"><h2>Photos & vidéos</h2><p role="status">{info}</p>
+    {rows.map((row) => <div key={row.table + row.id} style={{ marginBottom: 24 }}><h3>{row.title}</h3>
+      {(row.media || []).map((u, i) => <p key={u}>{/\.(mp4|webm)$/i.test(u) ? "Vidéo" : "Image"} {i + 1} <button className="small-action" onClick={() => save(row, row.media.filter((x) => x !== u))}>Retirer</button></p>)}
+      <label className="field"><span>Ajouter une image ou une vidéo</span><input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={busy} onChange={(e) => add(row, e.target)} /></label></div>)}
+  </div>;
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -289,7 +323,8 @@ function OfferCard({item,kind="service",onClick}) {
   const price = item.promotional_price ?? item.price ?? item.sale_price;
   const old = item.promotional_price != null ? item.price : null;
   return <article className="offer-card">
-    {item.image_url ? <img className="offer-image" src={item.image_url} alt="" /> : <div className="offer-image placeholder"><Sparkles size={30}/></div>}
+    {(item.media||[]).map(u => /\.(mp4|webm)$/i.test(u) ? <video key={u} src={u} controls playsInline preload="metadata" style={{width:"100%"}}/> : <img key={u} src={u} alt={item.title} loading="lazy" style={{width:"100%",display:"block"}}/>)}
+    {item.media?.length ? null : item.image_url ? <img className="offer-image" src={item.image_url} alt="" /> : <div className="offer-image placeholder"><Sparkles size={30}/></div>}
     <div className="offer-content"><div className="offer-meta"><span>{item.category || (kind==="formation"?"Formation":kind==="workflow"?"Solution":"Prestation")}</span>{item.featured&&<span className="featured">À découvrir</span>}</div>
       <h3>{item.title}</h3><p>{item.description || "Une solution conçue pour répondre à vos objectifs."}</p>
       <div className="offer-bottom"><div>{old!=null&&<del>{money(old)}</del>}<b>{money(price)}</b></div><button className="round-arrow" onClick={onClick}><ArrowRight size={18}/></button></div>
@@ -373,7 +408,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast}) {
   const [tab,setTab]=useState("overview"),[newItem,setNewItem]=useState(false),[kind,setKind]=useState("service");
   const [form,setForm]=useState({title:"",description:"",category:"",price:"",status:"draft",image_url:""});
   const [saving,setSaving]=useState(false);
-  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["requests","Demandes"],["projects","Projets"],["crm","CRM"]];
+  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"]];
   async function saveItem(e) {
     e.preventDefault(); setSaving(true);
     const table=kind==="service"?"services":"formations";
@@ -394,6 +429,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast}) {
     </div>}
     {tab==="requests"&&<div className="panel"><h2>Demandes clients</h2>{requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{r.details}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(r.status)}</span><select value={r.status} onChange={async e=>{const {error}=await supabase.from("client_requests").update({status:e.target.value}).eq("id",r.id);if(error)toast(error.message);else{await onRefresh();toast("Demande mise à jour.");}}}><option value="new">Nouveau</option><option value="pending">En attente</option><option value="accepted">Accepté</option><option value="rejected">Refusé</option><option value="completed">Terminé</option></select></div></div>)}{!requests.length&&<p className="muted">Aucune demande enregistrée.</p>}</div>}
     {tab==="projects"&&<div className="panel"><h2>Projets clients</h2>{projects.map(p=><div className="data-row" key={p.id}><div><b>{p.title}</b><small>{p.details||"Sans détail"}</small></div><span className="status-pill">{statusLabel(p.status)} · {p.progress}%</span></div>)}{!projects.length&&<p className="muted">Aucun projet enregistré.</p>}</div>}
+    {tab==="media"&&<Medias toast={toast}/>}
     {tab==="crm"&&<Crm supabase={supabase}/>}
     {newItem&&<Modal close={()=>setNewItem(false)}><div className="modal-kicker">ADMINISTRATION</div><h2>Ajouter {kind==="service"?"un service":"une formation"}</h2><form className="form-stack" onSubmit={saveItem}><Field label="Titre" value={form.title} onChange={v=>setForm({...form,title:v})} required/><label className="field"><span>Description</span><textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>{kind==="service"&&<Field label="Catégorie" value={form.category} onChange={v=>setForm({...form,category:v})}/>}<Field label="Prix (GNF)" value={form.price} onChange={v=>setForm({...form,price:v})} type="number"/>{kind==="service"&&<Field label="URL de l’image" value={form.image_url} onChange={v=>setForm({...form,image_url:v})}/>}<label className="field"><span>Statut</span><select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><button className="solid-btn full" disabled={saving}>{saving?"Enregistrement…":"Enregistrer"} <Check size={17}/></button></form></Modal>}
   </section>;
