@@ -43,7 +43,7 @@ function Hero({ onDiscover, onRequest }) {
     <aside><p>Une <b>vision.</b><br />Une <b>méthode.</b><br />Une <b>ambition.</b></p><strong>Alpha Abdoulaye Diallo</strong><span>PDG de TANNAYT</span></aside>
     <h1>Transformez vos idées <em>en résultats</em></h1>
     <div className="vh-motto"><b>Innover</b> • Automatiser • <b>Réussir</b></div>
-    <ul>{CARDS.map(([icon, label]) => <li key={label}><button onClick={onDiscover}><img src={icon} alt="" />{label}</button></li>)}</ul>
+    <ul>{CARDS.map(([icon, label], i) => <li key={label}><button onClick={() => onDiscover(i)}><img src={icon} alt="" />{label}</button></li>)}</ul>
     <div className="vh-foot"><button onClick={onDiscover}>➜ Découvrir nos solutions</button><button className="vh-link" onClick={onRequest}>Parler de mon projet</button><p><b>TANNAYT</b>, votre partenaire pour une transformation digitale réussie.</p></div>
   </section>;
 }
@@ -81,6 +81,28 @@ function Crm({ supabase }) {
         </details>)}</>}
   </div>;
 }
+// Classement automatique d'après les mots du titre, de la description et de la catégorie
+const DOMAINS = [
+  ["Intelligence Artificielle", /\b(ia|ai)\b|intelligence|chatgpt/],
+  ["Automatisation", /automati/],
+  ["Conseil & Stratégie", /conseil|strateg/],
+  ["Formations Professionnelles", /./],
+  ["E-commerce & Digital", /commerce|alibaba|vente|vendre|boutique|publicit|closing|digital/],
+  ["Développement Web & Mobile", /\bweb\b|mobile|\bsite\b|application|developpement (web|d.application)/],
+  ["Accompagnement Entrepreneurial", /accompagn|entrepr|coaching/],
+  ["Solutions Sur Mesure", /sur mesure|personnalis/],
+];
+const plain = (x) => [x.title, x.name, x.description, x.category].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function Domain({ index, services, formations, workflows, onRequest }) {
+  const [label, words] = DOMAINS[index];
+  const groups = [["Formations", formations, "formation"], ["Services", index === 3 ? [] : services, "service"], ["Solutions", index === 3 ? [] : workflows, "workflow"]]
+    .map(([title, items, kind]) => [title, items.filter((x) => words.test(plain(x))), kind])
+    .filter(([, items]) => items.length);
+  if (!groups.length) return <section className="section"><h1 className="page-title">{label}</h1><p>Les offres de ce domaine arrivent bientôt.</p><button className="solid-btn" onClick={() => onRequest(null)}>Parler de mon projet</button></section>;
+  return <>{groups.map(([title, items, kind]) => <Catalog key={title} title={title} subtitle={label} items={items} kind={kind} onRequest={onRequest} />)}</>;
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -181,6 +203,7 @@ function App() {
       {page==="formations" && <Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} projects={projects} notifications={notifications} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
+      {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="pdg" && <PdgPresentation onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page==="admin" && session && isPdg && <AdminArea services={services} formations={formations} requests={requests} projects={projects} onRefresh={async()=>{await loadPublic();await loadPrivate(session.user)}} toast={toast}/>}
       {page==="admin" && session && !isPdg && <section className="section"><h2>Accès réservé</h2><p>Cette zone est réservée au compte PDG.</p></section>}
@@ -197,7 +220,7 @@ function App() {
 
 function Home({services, formations, onNavigate, onRequest}) {
   return <>
-    <Hero onDiscover={()=>onNavigate("services")} onRequest={()=>onRequest(null)}/>
+    <Hero onDiscover={(i)=>onNavigate(typeof i==="number"?"domaine-"+i:"services")} onRequest={()=>onRequest(null)}/>
     <section className="trust-strip"><div><b>01</b><span>Comprendre<br/>votre besoin</span></div><div><b>02</b><span>Concevoir<br/>la solution</span></div><div><b>03</b><span>Déployer<br/>et accompagner</span></div></section>
     <section className="section"><div className="section-heading"><div><div className="eyebrow">CE QUE NOUS FAISONS</div><h2>Des compétences au service de votre croissance.</h2></div><button className="text-btn" onClick={()=>onNavigate("services")}>Tous les services <ArrowRight size={17}/></button></div>
       <div className="feature-grid"><Feature icon={<Bot/>} n="01" title="Intelligence artificielle" text="Comprendre et intégrer l’IA dans les activités quotidiennes et les processus métier."/><Feature icon={<Zap/>} n="02" title="Automatisation" text="Simplifier les opérations, réduire les tâches répétitives et fiabiliser les workflows."/><Feature icon={<GraduationCap/>} n="03" title="Formation & stratégie" text="Renforcer les compétences en entrepreneuriat, vente, e-commerce et outils numériques."/></div>
