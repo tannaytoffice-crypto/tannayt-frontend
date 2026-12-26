@@ -281,6 +281,7 @@ function App() {
       {page==="services" && <Catalog title="Nos services" subtitle="Des solutions concrètes pour structurer, développer et automatiser votre activité." items={services} kind="service" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="formations" && <Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
+            {page==="coach" && session && profile?.role==="trainer" && <CoachWorkspace supabase={supabase} user={session.user} onBack={()=>setPage("home")}/>}
       {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} projects={projects} notifications={notifications} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="pdg" && <><PdgPresentation onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/><PdgSpace isPdg={!!session&&isPdg}/></>}
