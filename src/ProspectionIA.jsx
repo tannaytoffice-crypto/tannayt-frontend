@@ -14,6 +14,7 @@ export default function ProspectionIA({ supabase, toast }) {
   const [maxResults, setMaxResults] = useState("5");
   const [loading, setLoading] = useState(false);
   const [leads, setLeads] = useState([]);
+  const [loadingLeads, setLoadingLeads] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("Tous");
   const [search, setSearch] = useState("");
@@ -21,9 +22,10 @@ export default function ProspectionIA({ supabase, toast }) {
   async function loadLeads() {
     const { data, error } = await supabase.from("prospecting_leads").select("*")
       .order("created_at", { ascending: false }).limit(100);
-    if (error) { setError(error.message); return; }
+    if (error) { setError(error.message); setLoadingLeads(false); return; }
     setError("");
     setLeads(data || []);
+    setLoadingLeads(false);
   }
 
   useEffect(() => { loadLeads(); }, []);
@@ -48,7 +50,7 @@ export default function ProspectionIA({ supabase, toast }) {
 
   const filtered = useMemo(() => leads.filter((lead) => {
     const score = String(lead.lead_score ?? "").toUpperCase();
-    const grade = String(lead.priority ?? lead.grade ?? lead.score_label ?? "").toUpperCase();
+    const grade = String(lead.opportunity_grade ?? lead.priority ?? lead.grade ?? lead.score_label ?? "").toUpperCase();
     const label = grade || (["A", "B", "C"].includes(score) ? score : "");
     const matchesFilter = filter === "Tous" || label === filter.toUpperCase();
     const q = search.trim().toLowerCase();
@@ -59,7 +61,7 @@ export default function ProspectionIA({ supabase, toast }) {
 
   const countGrade = (grade) => leads.filter((lead) => {
     const score = String(lead.lead_score ?? "").toUpperCase();
-    const label = String(lead.priority ?? lead.grade ?? lead.score_label ?? score).toUpperCase();
+    const label = String(lead.opportunity_grade ?? lead.priority ?? lead.grade ?? lead.score_label ?? score).toUpperCase();
     return label === grade;
   }).length;
 
@@ -71,7 +73,7 @@ export default function ProspectionIA({ supabase, toast }) {
           <p className="muted">Recherche de petites structures, commerces, startups et indépendants.
             Les informations publiques doivent être vérifiées avant toute prise de contact.</p>
         </div>
-        <button type="button" className="small-action" onClick={loadLeads} disabled={loading}>
+        <button type="button" className="small-action" onClick={loadLeads} disabled={loading || loadingLeads}>
           <RefreshCw size={15} /> Actualiser
         </button>
       </div>
@@ -103,14 +105,16 @@ export default function ProspectionIA({ supabase, toast }) {
           className={filter === item ? "selected" : ""} onClick={() => setFilter(item)}>
           {item === "Tous" ? "Tous" : `Priorité ${item}`}</button>)}
       </div>
-      {!filtered.length ? <p className="muted">Aucun prospect ne correspond à ce filtre. Lance une recherche ou actualise les résultats.</p> :
+      {loadingLeads ? <p className="muted">Chargement des dossiers…</p> : !filtered.length ? <p className="muted">Aucun prospect ne correspond à ce filtre. Lance une recherche ou actualise les résultats.</p> :
         filtered.map((lead) => <details className="prospect-card" key={lead.id}>
           <summary><span><b>{value(lead.company_name)}</b>
             <small>{value(lead.city)} · {value(lead.sector)}</small></span>
-            <span className="prospect-grade">{value(lead.priority ?? lead.grade ?? lead.score_label ?? lead.lead_score)}</span></summary>
+            <span className="prospect-grade">{value(lead.opportunity_grade ?? lead.priority ?? lead.grade ?? lead.score_label ?? lead.lead_score)}</span></summary>
           <div className="prospect-details">
             <h4>Profil et coordonnées</h4>
             <Info label="Site web">{lead.website && <a href={lead.website} target="_blank" rel="noreferrer">{lead.website} <ExternalLink size={12} /></a>}</Info>
+            <Info label="Type de structure">{lead.prospect_type}</Info>
+            <Info label="Ancienneté">{lead.business_stage}</Info>
             <Info label="Contact">{lead.contact_name}</Info>
             <Info label="E-mail">{lead.contact_email}</Info>
             <Info label="Téléphone">{lead.contact_phone}</Info>
@@ -122,6 +126,7 @@ export default function ProspectionIA({ supabase, toast }) {
             <Info label="Idées d'automatisation">{lead.automation_ideas}</Info>
             <Info label="Service TANNAYT suggéré">{lead.suggested_service}</Info>
             <Info label="Stratégie d'approche">{lead.approach_strategy}</Info>
+            <Info label="Réponses aux objections">{lead.objection_handling}</Info>
             <h4>Brouillon à valider par le PDG</h4>
             <Info label="Objet du message">{lead.draft_subject}</Info>
             <Info label="Message préparé">{lead.draft_message}</Info>
