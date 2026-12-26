@@ -375,8 +375,7 @@ function OfferCard({item,kind="service",onClick}) {
 
 function EmptyState({title,text,action}) { return <div className="empty-state"><div className="empty-icon"><CircleHelp/></div><h3>{title}</h3><p>{text}</p>{action&&<button className="solid-btn" onClick={action}>Continuer <ArrowRight size={17}/></button>}</div>; }
 
-function AuthModal({close,onDone,toast}) {
-  const [mode,setMode]=useState("login"), [name,setName]=useState(""), [email,setEmail]=useState(""), [phone,setPhone]=useState(""), [password,setPassword]=useState(""), [consent,setConsent]=useState(false), [terms,setTerms]=useState(false), [busy,setBusy]=useState(false);
+const [mode,setMode]=useState("login"), [name,setName]=useState(""), [email,setEmail]=useState(""), [phone,setPhone]=useState(""), [password,setPassword]=useState(""), [consent,setConsent]=useState(false), [terms,setTerms]=useState(false), [busy,setBusy]=useState(false), [accountType,setAccountType]=useState("client");
   const [info,setInfo]=useState(""), [unconfirmed,setUnconfirmed]=useState(false);
   async function resend() {
     const {error}=await supabase.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin}});
@@ -390,8 +389,7 @@ function AuthModal({close,onDone,toast}) {
     try {
       const result = mode==="login"
         ? await supabase.auth.signInWithPassword({email,password})
-        : await supabase.auth.signUp({email,password,options:{emailRedirectTo:redirect,data:{full_name:name,phone,communication_consent:consent,preferred_channel:"email",terms_accepted_at:new Date().toISOString(),terms_version:"1.0"}}});
-      if(result.error) {
+        : await supabase.auth.signUp({email,password,options:{emailRedirectTo:redirect,data:{full_name:name,phone,account_type:accountType,communication_consent:consent,
         const m=result.error.message;
         if(/not confirmed/i.test(m)) { setUnconfirmed(true); return setInfo("Votre adresse e-mail n’est pas encore confirmée. Ouvrez le message reçu (voyez aussi les indésirables)."); }
         return setInfo(/invalid login/i.test(m)?"E-mail ou mot de passe incorrect.":m);
