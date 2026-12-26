@@ -377,6 +377,157 @@ function EmptyState({title,text,action}) { return <div className="empty-state"><
 
 
 
+function AuthModal({close,onDone,toast}) {
+  const [mode,setMode]=useState("login");
+  const [name,setName]=useState("");
+  const [email,setEmail]=useState("");
+  const [phone,setPhone]=useState("");
+  const [password,setPassword]=useState("");
+  const [consent,setConsent]=useState(false);
+  const [terms,setTerms]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [accountType,setAccountType]=useState("client");
+  const [info,setInfo]=useState("");
+  const [unconfirmed,setUnconfirmed]=useState(false);
+
+  async function resend() {
+    const {error}=await supabase.auth.resend({
+      type:"signup",
+      email,
+      options:{emailRedirectTo:window.location.origin}
+    });
+    setInfo(error
+      ? "Envoi impossible pour le moment. Patientez quelques minutes."
+      : "Nouveau message de confirmation demandé."
+    );
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+
+    if(!supabase) return toast("Supabase n’est pas encore configuré.");
+    if(mode==="signup"&&!terms) {
+      return toast("Veuillez accepter les conditions générales.");
+    }
+
+    setBusy(true);
+    setInfo("");
+    setUnconfirmed(false);
+
+    const redirect=window.location.origin;
+
+    try {
+      let result;
+
+      if(mode==="login") {
+        result=await supabase.auth.signInWithPassword({email,password});
+      } else {
+        result=await supabase.auth.signUp({
+          email,
+          password,
+          options:{
+            emailRedirectTo:redirect,
+            data:{
+              full_name:name.trim(),
+              phone,
+              account_type:accountType==="coach"?"trainer":"client",
+              communication_consent:consent,
+              preferred_channel:"email",
+              terms_accepted_at:new Date().toISOString(),
+              terms_version:"1.0"
+            }
+          }
+        });
+      }
+
+      if(result.error) {
+        const message=result.error.message || "Une erreur est survenue.";
+        if(message.toLowerCase().includes("not confirmed")) {
+          setUnconfirmed(true);
+          setInfo("Votre adresse e-mail n’est pas encore confirmée.");
+        } else {
+          setInfo(message);
+        }
+        return;
+      }
+
+      if(mode==="signup"&&!result.data.session) {
+        setInfo("Inscription enregistrée. Consultez votre boîte e-mail pour confirmer votre adresse.");
+        return;
+      }
+
+      toast(mode==="login"?"Connexion réussie.":"Inscription réussie.");
+      onDone();
+
+    } catch(error) {
+      setInfo(error.message || "Une erreur est survenue.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Modal close={close}>
+    <div className="modal-kicker">ESPACE PERSONNEL TANNAYT</div>
+    <h2>{mode==="login"?"Bienvenue":"Créer votre compte"}</h2>
+    <p className="modal-desc">
+      {mode==="login"
+        ?"Connectez-vous à votre espace personnel."
+        :"Rejoignez TANNAYT et créez votre espace personnel."}
+    </p>
+
+    <form className="form-stack" onSubmit={submit}>
+      {mode==="signup"&&<>
+        <Field label="Nom complet" value={name} onChange={setName} required/>
+        <Field label="Téléphone" value={phone} onChange={setPhone} required/>
+        <label className="field">
+          <span>Type de compte</span>
+          <select value={accountType} onChange={e=>setAccountType(e.target.value)}>
+            <option value="client">Client</option>
+            <option value="coach">Coach</option>
+          </select>
+        </label>
+      </>}
+
+      <Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/>
+      <Field label="Mot de passe" value={password} onChange={setPassword} type="password" required minLength={8}/>
+
+      {mode==="signup"&&<>
+        <label className="checkline">
+          <input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/>
+          <span>J’accepte les conditions générales d’utilisation de TANNAYT.</span>
+        </label>
+        <label className="checkline">
+          <input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>
+          <span>J’accepte de recevoir des informations et communications de TANNAYT. (Facultatif)</span>
+        </label>
+      </>}
+
+      {info&&<p className="muted">{info}</p>}
+
+      {unconfirmed&&<button type="button" className="outline-btn full" onClick={resend}>
+        Renvoyer l’e-mail de confirmation
+      </button>}
+
+      <button className="solid-btn full" disabled={busy}>
+        {busy?"Patientez…":mode==="login"?"Se connecter":"Créer mon compte"}
+        <ArrowRight size={17}/>
+      </button>
+    </form>
+
+    <p className="switch-auth">
+      {mode==="login"?"Vous n’avez pas de compte ?":"Vous avez déjà un compte ?"}
+      <button type="button" onClick={()=>{
+        setMode(mode==="login"?"signup":"login");
+        setInfo("");
+        setUnconfirmed(false);
+      }}>
+        {mode==="login"?"Créer un compte":"Se connecter"}
+      </button>
+    </p>
+  </Modal>;
+}
+
+
 function RequestModal({services,close,selected,user,onLogin,toast}) {
   const [title,setTitle]=useState(selected?.title||""),[details,setDetails]=useState(""),[channel,setChannel]=useState("email"),[busy,setBusy]=useState(false);
   async function submit(e) {
