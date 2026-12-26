@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+⁸import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -565,6 +565,98 @@ function ClientArea({requests,projects,notifications,user,onRefresh,onRequest}) 
 }
 
 function AdminArea({services,formations,requests,projects,onRefresh,toast}) {
+  
+function ProspectionIA({supabase,toast}) {
+  const [sector,setSector]=useState("PME et entreprises");
+  const [city,setCity]=useState("Conakry, Guinée");
+  const [maxResults,setMaxResults]=useState("5");
+  const [loading,setLoading]=useState(false);
+  const [leads,setLeads]=useState([]);
+  const [error,setError]=useState("");
+
+  async function loadLeads() {
+    const {data,error}=await supabase
+      .from("prospecting_leads")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(100);
+    if(error){setError(error.message);return;}
+    setError("");
+    setLeads(data||[]);
+  }
+
+  useEffect(()=>{loadLeads();},[]);
+
+  async function launch(e) {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    const {data,error}=await supabase.functions.invoke(
+      "prospecting-search",
+      {body:{sector,city,max_results:Number(maxResults)}}
+    );
+    setLoading(false);
+    if(error){setError(error.message||"La prospection a échoué.");return;}
+    if(data?.error){setError(data.error);return;}
+    await loadLeads();
+    toast("Prospection terminée. Résultats actualisés.");
+  }
+
+  return <div className="panel">
+    <h2>Prospection IA</h2>
+    <p className="muted">
+      Lia recherche des entreprises et enregistre les prospects.
+    </p>
+
+    <form className="form-stack" onSubmit={launch}>
+      <Field label="Secteur recherché" value={sector}
+        onChange={setSector} required/>
+      <Field label="Ville / zone" value={city}
+        onChange={setCity} required/>
+      <Field label="Nombre de résultats (1 à 10)"
+        type="number" value={maxResults}
+        onChange={setMaxResults} required/>
+      <button className="solid-btn full" disabled={loading}>
+        {loading?"Recherche en cours…":"Lancer une prospection maintenant"}
+        <ArrowRight size={17}/>
+      </button>
+    </form>
+
+    {error&&<p className="muted">Erreur : {error}</p>}
+
+    <h3>Prospects enregistrés ({leads.length})</h3>
+    <button className="small-action" onClick={loadLeads}>
+      Actualiser
+    </button>
+
+    {!leads.length
+      ? <p className="muted">Aucun prospect enregistré.</p>
+      : leads.map(lead=><details className="crm-row" key={lead.id}>
+        <summary>{lead.company_name||"Entreprise sans nom"} · {lead.city||"—"}</summary>
+        <dl>
+          {[
+            ["Secteur",lead.sector],
+            ["Site web",lead.website],
+            ["Contact",lead.contact_name],
+            ["E-mail",lead.contact_email],
+            ["Téléphone",lead.contact_phone],
+            ["Besoin identifié",lead.identified_need],
+            ["Service suggéré",lead.suggested_service],
+            ["Source",lead.source_url],
+            ["Statut",lead.status]
+          ].map(([k,v])=><React.Fragment key={k}>
+            <dt>{k}</dt><dd>{v||"—"}</dd>
+          </React.Fragment>)}
+        </dl>
+      </details>)}
+
+    <p className="muted">
+      Aucun message n'est envoyé automatiquement.
+      Vous validez les prises de contact.
+    </p>
+  </div>;
+}
+
   const [tab,setTab]=useState("overview"),[newItem,setNewItem]=useState(false),[kind,setKind]=useState("service");
   const [form,setForm]=useState({title:"",description:"",category:"",price:"",status:"draft",image_url:""});
   const [saving,setSaving]=useState(false);
