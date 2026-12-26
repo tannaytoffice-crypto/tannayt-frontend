@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-/** Espace formateur TANNAYT — aligné sur le schéma Supabase réellement installé. */
+/** Espace COACH TANNAYT — aligné sur le schéma Supabase réellement installé. */
 export default function TrainerWorkspace({ supabase, user, onBack }) {
   const [workspace, setWorkspace] = useState(null);
   const [tab, setTab] = useState("dashboard");
@@ -28,7 +28,7 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
       .eq("user_id", user.id).eq("status", "active").maybeSingle();
     const ws = Array.isArray(membership?.trainer_workspaces) ? membership.trainer_workspaces[0] : membership?.trainer_workspaces;
     if (mErr || !membership?.workspace_id || ws?.status !== "active") {
-      setWorkspace(null); setError(mErr?.message || "Votre espace formateur n'est pas encore activé par la direction TANNAYT."); setLoading(false); return;
+      setWorkspace(null); setError(mErr?.message || "Votre espace COACH n'est pas encore activé par la direction TANNAYT."); setLoading(false); return;
     }
     const wid = membership.workspace_id;
     setWorkspace(ws);
@@ -80,7 +80,7 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
 
   const tabs=[["dashboard","Vue générale"],["students","Élèves"],["courses","Formations"],["enrollments","Inscriptions"],["payments","Paiements"],["attendance","Présences"],["reminders","Rappels"]];
   return <section className="section dashboard" style={{maxWidth:1180,margin:"0 auto",color:"#14243a"}}>
-    <header style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><div className="eyebrow">TANNAYT · ESPACE FORMATEUR</div><h1 className="page-title">{workspace?.name||"Mon espace de travail"}</h1><p className="page-subtitle">Élèves, formations, inscriptions, paiements et suivi.</p></div>{onBack&&<button style={lightBtn} onClick={onBack}>Retour</button>}</header>
+    <header style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><div className="eyebrow">TANNAYT · ESPACE COACH</div><h1 className="page-title">{workspace?.name||"Mon espace de travail"}</h1><p className="page-subtitle">Élèves, formations, inscriptions, paiements et suivi.</p></div>{onBack&&<button style={lightBtn} onClick={onBack}>Retour</button>}</header>
     {error&&<p role="alert" style={{color:"#a33"}}>{error}</p>}{notice&&<p role="status">{notice}</p>}
     {loading?<p>Chargement de votre espace…</p>:!workspace?<div style={panel}><b>Accès en attente</b><p>La direction TANNAYT doit créer votre espace et activer votre compte.</p></div>:<>
       <nav style={{display:"flex",gap:8,overflowX:"auto",padding:"12px 0 18px"}}>{tabs.map(([id,label])=><button key={id} onClick={()=>setTab(id)} style={{...lightBtn,background:tab===id?"#10243f":"#fff",color:tab===id?"#fff":"#10243f",whiteSpace:"nowrap"}}>{label}</button>)}</nav>
