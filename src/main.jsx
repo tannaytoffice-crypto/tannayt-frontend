@@ -375,19 +375,7 @@ function OfferCard({item,kind="service",onClick}) {
 
 function EmptyState({title,text,action}) { return <div className="empty-state"><div className="empty-icon"><CircleHelp/></div><h3>{title}</h3><p>{text}</p>{action&&<button className="solid-btn" onClick={action}>Continuer <ArrowRight size={17}/></button>}</div>; }
 
-const [mode,setMode]=useState("login"), [name,setName]=useState(""), [email,setEmail]=useState(""), [phone,setPhone]=useState(""), [password,setPassword]=useState(""), [consent,setConsent]=useState(false), [terms,setTerms]=useState(false), [busy,setBusy]=useState(false), [accountType,setAccountType]=useState("client");
-  const [info,setInfo]=useState(""), [unconfirmed,setUnconfirmed]=useState(false);
-  async function resend() {
-    const {error}=await supabase.auth.resend({type:"signup",email,options:{emailRedirectTo:window.location.origin}});
-    setInfo(error?"Envoi impossible pour le moment. Patientez quelques minutes.":"Nouveau message de confirmation demandé.");
-  }
-  async function submit(e) {
-    e.preventDefault(); if(!supabase) return toast("Supabase n’est pas encore configuré.");
-    if(mode==="signup"&&!terms) return toast("Veuillez accepter les conditions générales.");
-    setBusy(true); setInfo(""); setUnconfirmed(false);
-    const redirect=window.location.origin;
-    try {
-      
+
 
 function RequestModal({services,close,selected,user,onLogin,toast}) {
   const [title,setTitle]=useState(selected?.title||""),[details,setDetails]=useState(""),[channel,setChannel]=useState("email"),[busy,setBusy]=useState(false);
