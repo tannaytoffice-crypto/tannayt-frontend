@@ -407,7 +407,31 @@ function AuthModal({close,onDone,toast}) {
   return <Modal close={close}><div className="modal-kicker">VOTRE ESPACE TANNAYT</div><h2>{mode==="login"?"Content de vous revoir.":"Créer votre compte"}</h2><p className="modal-desc">Accédez à vos demandes et au suivi de vos projets.</p>
     <form onSubmit={submit} className="form-stack">
 
-      <Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/><Field label="Mot de passe" value={password} onChange={setPassword} type="password" required/>
+    {mode==="signup" && <>
+  <Field label="Nom complet" value={name} onChange={setName} required/>
+  <Field label="Téléphone" value={phone} onChange={setPhone} type="tel"/>
+  <label className="field">
+    <span>Type de compte</span>
+    <select value={accountType} onChange={e=>setAccountType(e.target.value)}>
+      <option value="client">Client</option>
+      <option value="trainer">Coach</option>
+    </select>
+  </label>
+</>}
+<Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/>
+<Field label="Mot de passe" value={password} onChange={setPassword} type="password" required minLength={8}/>{mode==="signup" && <>
+  <Field label="Nom complet" value={name} onChange={setName} required/>
+  <Field label="Téléphone" value={phone} onChange={setPhone} type="tel"/>
+  <label className="field">
+    <span>Type de compte</span>
+    <select value={accountType} onChange={e=>setAccountType(e.target.value)}>
+      <option value="client">Client</option>
+      <option value="trainer">Coach</option>
+    </select>
+  </label>
+</>}
+<Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/>
+<Field label="Mot de passe" value={password} onChange={setPassword} type="password" required minLength={8}/>
       {mode==="signup"&&<><label className="checkline"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> J’accepte les conditions générales d’utilisation.</label><label className="checkline"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> J’accepte de recevoir des informations et actualités TANNAYT. (Facultatif)</label></>}
       <button className="solid-btn full" disabled={busy}>{busy?"Patientez…":mode==="login"?"Se connecter":"Créer mon compte"} <ArrowRight size={17}/></button>
     </form>{info&&<p className="switch-auth" role="status">{info}</p>}{unconfirmed&&<p className="switch-auth"><button onClick={resend}>Renvoyer l’e-mail de confirmation</button></p>}<p className="switch-auth">{mode==="login"?"Pas encore de compte ?":"Vous avez déjà un compte ?"} <button onClick={()=>setMode(mode==="login"?"signup":"login")}>{mode==="login"?"Créer un compte":"Se connecter"}</button></p>
@@ -477,7 +501,12 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast}) {
 }
 
 function Stat({label,value}) { return <div className="stat-card"><span>{label}</span><b>{value}</b></div>; }
-function Field({label,value,onChange,type="text",required=false}) { return <label className="field"><span>{label}</span><input type={type} value={value} onChange={e=>onChange(e.target.value)} required={required}/></label>; }
+function Field({label,value,onChange,type="text",required=false,minLength}) {
+  return <label className="field">
+    <span>{label}</span>
+    <input type={type} value={value} onChange={e=>onChange(e.target.value)} required={required} minLength={minLength}/>
+  </label>;
+}
 function Modal({children,close}) { return <div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&close()}><div className="modal"><button className="modal-close" onClick={close}><X/></button>{children}</div></div>; }
 
 createRoot(document.getElementById("root")).render(<App/>);
