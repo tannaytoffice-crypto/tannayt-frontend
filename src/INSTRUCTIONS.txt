@@ -1,0 +1,60 @@
+# TANNAYT — raccordement de l’Espace Coach
+
+Branche cible : `alerte-formateur`
+
+## Fichier à ajouter
+- `src/CoachWorkspace.jsx` : à placer dans le dossier `src/` du projet.
+
+Ce fichier réutilise `src/TrainerWorkspace.jsx`, déjà présent dans la branche. Ne supprimez pas ce dernier.
+
+## Raccordement dans `src/main.jsx`
+
+1. Ajouter cet import avec les autres imports React :
+```jsx
+import CoachWorkspace from "./CoachWorkspace";
+```
+
+2. Dans le composant `App`, après la lecture du profil Supabase, le compte dont
+`profile.role === "trainer"` doit accéder à la page `coach`.
+
+3. Ajouter le rendu de la page Coach dans le rendu principal :
+```jsx
+{page === "coach" && session && profile?.role === "trainer" && (
+  <CoachWorkspace
+    supabase={supabase}
+    user={session.user}
+    onBack={() => setPage("home")}
+  />
+)}
+```
+
+4. Le bouton du compte connecté doit ouvrir l’espace selon le rôle :
+```jsx
+onClick={() =>
+  setPage(
+    profile?.role === "trainer"
+      ? "coach"
+      : profile?.role === "pdg"
+        ? "admin"
+        : "account"
+  )
+}
+```
+
+5. Dans le formulaire d’inscription existant, ajouter un choix Client / Coach.
+Lors d’une inscription Coach, envoyer impérativement cette métadonnée à Supabase :
+```jsx
+data: {
+  full_name: name,
+  phone,
+  account_type: accountType // "trainer" pour Coach, "client" pour Client
+}
+```
+Conserver également les métadonnées de consentement et de conditions déjà utilisées dans le formulaire.
+
+## Important
+- Le libellé public doit être « Coach ».
+- Le rôle interne Supabase reste `trainer` pour éviter de casser les tables et politiques existantes.
+- Le déclencheur Supabase déjà vérifié crée le profil, l’espace de travail et l’appartenance si `account_type` vaut `trainer`.
+- Ce dossier ne modifie pas `main.jsx` automatiquement. Le raccordement décrit ci-dessus doit être effectué puis testé.
+- Tester avec deux comptes distincts : un Client et un Coach. Vérifier que le Coach ne lit que les données de son propre `workspace_id`.
