@@ -387,54 +387,7 @@ const [mode,setMode]=useState("login"), [name,setName]=useState(""), [email,setE
     setBusy(true); setInfo(""); setUnconfirmed(false);
     const redirect=window.location.origin;
     try {
-      const result = mode==="login"
-        ? await supabase.auth.signInWithPassword({email,password})
-        : await supabase.auth.signUp({email,password,options:{emailRedirectTo:redirect,data:{full_name:name,phone,account_type:accountType,communication_consent:consent,
-        const m=result.error.message;
-        if(/not confirmed/i.test(m)) { setUnconfirmed(true); return setInfo("Votre adresse e-mail n’est pas encore confirmée. Ouvrez le message reçu (voyez aussi les indésirables)."); }
-        return setInfo(/invalid login/i.test(m)?"E-mail ou mot de passe incorrect.":m);
-      }
-      if(mode==="signup"&&!result.data.session) {
-        setMode("login");
-        return setInfo("Vérifiez votre boîte e-mail pour confirmer l’inscription. Si vous avez déjà un compte, connectez-vous.");
-      }
-    } catch { return setInfo("Connexion impossible. Vérifiez votre réseau et réessayez."); }
-    finally { setBusy(false); }
-    onDone();
-  }
-  return <Modal close={close}><div className="modal-kicker">VOTRE ESPACE TANNAYT</div><h2>{mode==="login"?"Content de vous revoir.":"Créer votre compte"}</h2><p className="modal-desc">Accédez à vos demandes et au suivi de vos projets.</p>
-    <form onSubmit={submit} className="form-stack">
-
-    {mode==="signup" && <>
-  <Field label="Nom complet" value={name} onChange={setName} required/>
-  <Field label="Téléphone" value={phone} onChange={setPhone} type="tel"/>
-  <label className="field">
-    <span>Type de compte</span>
-    <select value={accountType} onChange={e=>setAccountType(e.target.value)}>
-      <option value="client">Client</option>
-      <option value="trainer">Coach</option>
-    </select>
-  </label>
-</>}
-<Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/>
-<Field label="Mot de passe" value={password} onChange={setPassword} type="password" required minLength={8}/>{mode==="signup" && <>
-  <Field label="Nom complet" value={name} onChange={setName} required/>
-  <Field label="Téléphone" value={phone} onChange={setPhone} type="tel"/>
-  <label className="field">
-    <span>Type de compte</span>
-    <select value={accountType} onChange={e=>setAccountType(e.target.value)}>
-      <option value="client">Client</option>
-      <option value="trainer">Coach</option>
-    </select>
-  </label>
-</>}
-<Field label="Adresse e-mail" value={email} onChange={setEmail} type="email" required/>
-<Field label="Mot de passe" value={password} onChange={setPassword} type="password" required minLength={8}/>
-      {mode==="signup"&&<><label className="checkline"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/> J’accepte les conditions générales d’utilisation.</label><label className="checkline"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> J’accepte de recevoir des informations et actualités TANNAYT. (Facultatif)</label></>}
-      <button className="solid-btn full" disabled={busy}>{busy?"Patientez…":mode==="login"?"Se connecter":"Créer mon compte"} <ArrowRight size={17}/></button>
-    </form>{info&&<p className="switch-auth" role="status">{info}</p>}{unconfirmed&&<p className="switch-auth"><button onClick={resend}>Renvoyer l’e-mail de confirmation</button></p>}<p className="switch-auth">{mode==="login"?"Pas encore de compte ?":"Vous avez déjà un compte ?"} <button onClick={()=>setMode(mode==="login"?"signup":"login")}>{mode==="login"?"Créer un compte":"Se connecter"}</button></p>
-  </Modal>;
-}
+      
 
 function RequestModal({services,close,selected,user,onLogin,toast}) {
   const [title,setTitle]=useState(selected?.title||""),[details,setDetails]=useState(""),[channel,setChannel]=useState("email"),[busy,setBusy]=useState(false);
