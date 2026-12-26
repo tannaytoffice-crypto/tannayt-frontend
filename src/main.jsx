@@ -568,7 +568,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast}) {
   const [tab,setTab]=useState("overview"),[newItem,setNewItem]=useState(false),[kind,setKind]=useState("service");
   const [form,setForm]=useState({title:"",description:"",category:"",price:"",status:"draft",image_url:""});
   const [saving,setSaving]=useState(false);
-  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"]];
+  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"],["prospection","Prospection IA"]];
   async function saveItem(e) {
     e.preventDefault(); setSaving(true);
     const table=kind==="service"?"services":"formations";
