@@ -260,8 +260,12 @@ function App() {
       </button>
       <nav className="desktop-nav">{nav.map(([id,label]) => <button key={id} className={page===id?"active":""} onClick={()=>setPage(id)}>{label}</button>)}</nav>
       <div className="top-actions">
-        {session ? <>
-          <button className="icon-btn" title="Espace personnel" onClick={()=>setPage(isPdg?"admin":"account")}><LayoutDashboard size={18}/></button>
+              {session ? <>
+          <button className="icon-btn" title="Espace personnel" onClick={()=>{
+            if(profile?.role==="pdg") setPage("admin");
+            else if(profile?.role==="trainer") setPage("coach");
+            else setPage("account");
+          }}><LayoutDashboard size={18}/></button>
           <span className="user-name">{profile?.full_name || session.user.email}</span>
           <button className="outline-btn compact" onClick={signOut}><LogOut size={16}/> <span>Sortir</span></button>
         </> : <button className="solid-btn compact" onClick={()=>setAuthOpen(true)}><LogIn size={16}/> Connexion</button>}
