@@ -753,7 +753,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
       {!((tab==="services"?services:formations).length)&&<p className="muted">Aucun élément pour le moment.</p>}
     </div>}
     {tab==="appreviews"&&<AppReviewsAdmin supabase={supabase} user={user} toast={toast}/>}
-    {tab==="payments"&&<FormationPaymentsAdmin toast={toast} onRefresh={onRefresh}/>
+    {tab==="payments"&&<FormationPaymentsAdmin toast={toast} onRefresh={onRefresh}/>}
     {tab==="requests"&&<div className="panel"><h2>Demandes clients</h2>{requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{r.details}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(r.status)}</span><select value={r.status} onChange={async e=>{const {error}=await supabase.from("client_requests").update({status:e.target.value}).eq("id",r.id);if(error)toast(error.message);else{await onRefresh();toast("Demande mise à jour.");}}}><option value="new">Nouveau</option><option value="pending">En attente</option><option value="accepted">Accepté</option><option value="rejected">Refusé</option><option value="completed">Terminé</option></select></div></div>)}{!requests.length&&<p className="muted">Aucune demande enregistrée.</p>}</div>}
     {tab==="projects"&&<div className="panel"><h2>Projets clients</h2>{projects.map(p=><div className="data-row" key={p.id}><div><b>{p.title}</b><small>{p.details||"Sans détail"}</small></div><span className="status-pill">{statusLabel(p.status)} · {p.progress}%</span></div>)}{!projects.length&&<p className="muted">Aucun projet enregistré.</p>}</div>}
     {tab==="media"&&<Medias toast={toast}/>}
