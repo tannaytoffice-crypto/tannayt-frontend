@@ -8,10 +8,12 @@ export default function PWAInstallPrompt() {
 
   useEffect(() => {
     const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
-    const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !standalone;
+    const isIos = (/iphone|ipad|ipod/i.test(window.navigator.userAgent) || (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1)) && !standalone;
+    let dismissed = false;
+    try { dismissed = window.localStorage.getItem("tannayt-pwa-dismissed") === "1"; } catch { /* Storage may be unavailable in private mode. */ }
     setInstalled(standalone);
     setIos(isIos);
-    if (standalone || localStorage.getItem("tannayt-pwa-dismissed") === "1") return;
+    if (standalone || dismissed) return;
 
     const onPrompt = (event) => {
       event.preventDefault();
@@ -42,7 +44,7 @@ export default function PWAInstallPrompt() {
 
   function dismiss() {
     setShow(false);
-    localStorage.setItem("tannayt-pwa-dismissed", "1");
+    try { window.localStorage.setItem("tannayt-pwa-dismissed", "1"); } catch { /* The prompt can still be dismissed for this visit. */ }
   }
 
   if (!show || installed) return null;
