@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 
 export default function CoachMeetings({ supabase, workspace }) {
   const [sessions,setSessions]=useState([]);
-  const [courses,setCourses]=useState([]);\n  const [courseId,setCourseId]=useState("");
+  const [courses,setCourses]=useState([]);
+  const [courseId,setCourseId]=useState("");
   const [selected,setSelected]=useState("");
   const [channel,setChannel]=useState("Google Meet");
   const [title,setTitle]=useState("");
