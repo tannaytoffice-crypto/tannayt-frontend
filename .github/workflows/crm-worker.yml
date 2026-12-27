@@ -1,0 +1,28 @@
+name: TANNAYT CRM worker
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip when the worker secret is not configured
+        if: ${{ secrets.CRM_WORKER_SECRET == '' }}
+        run: echo "CRM_WORKER_SECRET is not configured; no request was sent."
+
+      - name: Run CRM worker safely
+        if: ${{ secrets.CRM_WORKER_SECRET != '' }}
+        env:
+          CRM_WORKER_SECRET: ${{ secrets.CRM_WORKER_SECRET }}
+        run: |
+          curl --silent --show-error --fail-with-body \
+            --request POST \
+            --header "x-worker-secret: ${CRM_WORKER_SECRET}" \
+            --header "Content-Type: application/json" \
+            "https://obstcixwyjkuzrmacflz.supabase.co/functions/v1/super-handler"
