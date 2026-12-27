@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "TANNAYT — Intelligence en action",
+  "short_name": "TANNAYT",
+  "description": "Agence d'automatisation et d'intelligence artificielle.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#fbfaf7",
+  "theme_color": "#10243f",
+  "icons": [
+    {
+      "src": "/tannayt-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
