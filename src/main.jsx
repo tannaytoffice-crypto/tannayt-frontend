@@ -256,7 +256,7 @@ function App() {
 
   const nav = [["home","Accueil"],["services","Services"],["formations","Formations"],["workflows","Solutions"],["pdg","Le PDG"]
   ];
-  const storeMatch = window.location.pathname.match(/^\\/boutique\\/([^/]+)\\/?$/);
+  const storeMatch = window.location.pathname.match(/^\/boutique\/([^/]+)\/?$/);
   const publicStoreSlug = storeMatch ? decodeURIComponent(storeMatch[1]) : null;
   if (publicStoreSlug) return <Storefront supabase={supabase} slug={publicStoreSlug}/>;
 
