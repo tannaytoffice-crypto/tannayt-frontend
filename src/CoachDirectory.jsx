@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 export default function CoachDirectory({supabase}) {
   const [coaches,setCoaches]=useState([]),[selected,setSelected]=useState(null);
   useEffect(()=>{if(!supabase)return;supabase.from("coach_public_profiles")
-    .select("id,display_name,headline,bio,avatar_url,specialties")
+    .select("id,display_name,headline,bio,avatar_url,contact_url,specialties")
     .eq("public_consent",true).eq("is_published",true).not("approved_at","is",null)
     .order("display_name").then(({data,error})=>{if(!error)setCoaches(data||[]);});},[supabase]);
   if(!coaches.length)return null;
@@ -23,6 +23,7 @@ export default function CoachDirectory({supabase}) {
       <div style={{display:"flex",gap:15,alignItems:"center"}}>{selected.avatar_url&&<img src={selected.avatar_url} alt="" style={{width:74,height:74,borderRadius:"50%",objectFit:"cover"}}/>}<div><h3 style={{margin:"0 0 5px"}}>{selected.display_name}</h3><p style={{margin:0,color:"#9b793b"}}>{selected.headline}</p></div></div>
       <p style={{lineHeight:1.8,color:"#66758a"}}>{selected.bio}</p>
       {!!selected.specialties?.length&&<p style={{fontSize:12,color:"#10243f"}}>Spécialités : {selected.specialties.join(" · ")}</p>}
+      {selected.contact_url&&<p><a href={selected.contact_url} target="_blank" rel="noreferrer" style={{color:"#9b793b",fontWeight:700}}>Contacter ce Coach</a></p>}
     </article>}
   </section>;
 }
