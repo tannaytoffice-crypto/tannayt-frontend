@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 
 export default function CoachMeetings({ supabase, workspace }) {
-  const [sessions,setSessions]=useState([]);
+  const [sessions,setSessions]=useState([]);\n  const [courses,setCourses]=useState([]);\n  const [courseId,setCourseId]=useState("");
   const [selected,setSelected]=useState("");
   const [channel,setChannel]=useState("Google Meet");
   const [title,setTitle]=useState("");
@@ -26,7 +26,7 @@ export default function CoachMeetings({ supabase, workspace }) {
   async function createSession(e){
     e.preventDefault();setBusy(true);setError("");setNotice("");
     const {data,error}=await supabase.from("trainer_sessions").insert({
-      workspace_id:workspace.id,course_id:null,title,starts_at:new Date(startsAt).toISOString(),
+      workspace_id:workspace.id,course_id:courseId,title,starts_at:new Date(startsAt).toISOString(),
       location:link.trim()?channel+" | "+link.trim():channel,notes:"Canal de formation : "+channel
     }).select("*").single();
     setBusy(false);
@@ -64,10 +64,10 @@ export default function CoachMeetings({ supabase, workspace }) {
       <p>Planifiez vos séances, indiquez le canal choisi et conservez les comptes rendus dans votre espace Coach privé.</p>
       <form onSubmit={createSession}>
         <label style={{display:"block",margin:"12px 0"}}>Titre de la séance<input required style={input} value={title} onChange={e=>setTitle(e.target.value)} placeholder="Ex. : Introduction au commerce en ligne"/></label>
-        <label style={{display:"block",margin:"12px 0"}}>Canal de formation<select style={input} value={channel} onChange={e=>setChannel(e.target.value)}>{["Google Meet","WhatsApp","Zoom","Microsoft Teams","Présentiel","Autre"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <label style={{display:"block",margin:"12px 0"}}>Formation associée<select required style={input} value={courseId} onChange={e=>setCourseId(e.target.value)}><option value="">Choisir une formation</option>{courses.map(c=><option key={c.id} value={c.id}>{c.title}</option>)}</select></label>\n        <label style={{display:"block",margin:"12px 0"}}>Canal de formation<select style={input} value={channel} onChange={e=>setChannel(e.target.value)}>{["Google Meet","WhatsApp","Zoom","Microsoft Teams","Présentiel","Autre"].map(x=><option key={x}>{x}</option>)}</select></label>
         <label style={{display:"block",margin:"12px 0"}}>Date et heure<input required type="datetime-local" style={input} value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
         <label style={{display:"block",margin:"12px 0"}}>Lien de réunion ou lieu (facultatif)<input style={input} value={link} onChange={e=>setLink(e.target.value)} placeholder="Lien Meet, invitation WhatsApp ou adresse"/></label>
-        <button disabled={busy} style={button}>{busy?"Enregistrement…":"Créer la séance"}</button>
+        <button disabled={busy||!courses.length} style={button}>{busy?"Enregistrement…":courses.length?"Créer la séance":"Créez d’abord une formation"}</button>
       </form>
     </div>
     <div style={panel}>
