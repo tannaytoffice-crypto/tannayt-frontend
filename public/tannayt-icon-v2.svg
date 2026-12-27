@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TANNAYT">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#163b70"/>
+      <stop offset=".52" stop-color="#071b3c"/>
+      <stop offset="1" stop-color="#020d25"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0b0"/>
+      <stop offset=".45" stop-color="#e9b94f"/>
+      <stop offset="1" stop-color="#b97919"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#cbd8e9"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="78%" cy="18%" r="70%">
+      <stop offset="0" stop-color="#1678d5" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#1678d5" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="116" fill="url(#glow)"/>
+  <rect x="18" y="18" width="476" height="476" rx="101" fill="none" stroke="#8da8c9" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M151 145h210v55h-76v171h-58V200h-76z" fill="url(#silver)"/>
+  <path d="M287 200h74v-55h-74z" fill="url(#gold)" opacity=".98"/>
+  <path d="M91 319c78-92 194-125 329-151-67 48-135 84-202 111-49 20-91 34-127 40z" fill="url(#gold)"/>
+  <path d="M102 352c86-22 173-62 258-119" fill="none" stroke="#fff1c4" stroke-opacity=".72" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="407" cy="158" r="8" fill="#f7d98a"/>
+  <circle cx="407" cy="158" r="19" fill="none" stroke="#f7d98a" stroke-opacity=".24" stroke-width="2"/>
+  <g fill="#4ca8ef" opacity=".85">
+    <circle cx="103" cy="190" r="5"/><circle cx="124" cy="169" r="3"/><circle cx="88" cy="221" r="3"/>
+    <circle cx="389" cy="365" r="4"/><circle cx="414" cy="342" r="3"/><circle cx="365" cy="389" r="3"/>
+  </g>
+</svg>
