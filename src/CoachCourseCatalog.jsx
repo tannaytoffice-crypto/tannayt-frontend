@@ -28,7 +28,7 @@ export default function CoachCourseCatalog({supabase,session,profile,onLogin,onR
       student_phone:form.student_phone.trim()||null,message:form.message.trim()||null
     });
     setBusy(false);
-    if(error){setError(error.code==="23505"?"Vous avez déjà une demande en attente pour cette formation.":error.message);return;}
+    if(error){setError(error.code==="23505"?"Vous avez déjà une demande en cours ou une inscription acceptée pour cette formation.":error.message);return;}
     setSelected(null);setNotice("Votre demande a été envoyée au Coach. Vous pourrez suivre sa réponse dans votre espace Client.");
     onRefresh?.();
   }
