@@ -291,7 +291,7 @@ function App() {
     {!supabase && <div className="setup-banner"><b>Configuration requise :</b> renseigne VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY dans le fichier .env.local.</div>}
 
     <main>
-      {page==="home" && <Home services={services} formations={formations} onNavigate={setPage} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
+      {page==="home" && <Home services={services} formations={formations} onNavigate={setPage} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}} supabase={supabase} user={session?.user} onLogin={()=>setAuthOpen(true)}/>}
       {page==="services" && <Catalog title="Nos services" subtitle="Des solutions concrètes pour structurer, développer et automatiser votre activité." items={services} kind="service" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedFormation(s);if(!session){setAuthReturnPage("formations");setAuthOpen(true);}}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>{setAuthReturnPage("formations");setAuthOpen(true);}} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
@@ -312,7 +312,7 @@ function App() {
   </div>;
 }
 
-function Home({services, formations, onNavigate, onRequest}) {
+function Home({services, formations, onNavigate, onRequest, supabase, user, onLogin}) {
   return <>
     <Hero onDiscover={(i)=>onNavigate(typeof i==="number"?"domaine-"+i:"services")} onRequest={()=>onRequest(null)}/>
     <section className="trust-strip"><div><b>01</b><span>Comprendre<br/>votre besoin</span></div><div><b>02</b><span>Concevoir<br/>la solution</span></div><div><b>03</b><span>Déployer<br/>et accompagner</span></div></section>
@@ -324,7 +324,54 @@ function Home({services, formations, onNavigate, onRequest}) {
       {services.length ? <div className="cards-grid">{services.slice(0,3).map(x=><OfferCard key={x.id} item={x} onClick={()=>onRequest(x)}/>)}</div> : <div className="empty-inline">Nos offres seront affichées ici dès leur publication.</div>}
       {formations.length>0 && <div className="mini-link" onClick={()=>onNavigate("formations")}>Voir les formations <ArrowRight size={16}/></div>}
     </section>
+    <AppReviews supabase={supabase} user={user} onLogin={onLogin}/>
   </>;
+}
+
+
+function AppReviews({supabase,user,onLogin}) {
+  const [reviews,setReviews]=useState([]);
+  const [mine,setMine]=useState(null);
+  const [rating,setRating]=useState(5);
+  const [comment,setComment]=useState("");
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState("");
+  async function load() {
+    if(!supabase){setLoading(false);return;}
+    setLoading(true);
+    const [publicRows,ownRow]=await Promise.all([
+      supabase.from("app_reviews").select("id,rating,comment,created_at").eq("status","published").order("created_at",{ascending:false}).limit(8),
+      user?.id ? supabase.from("app_reviews").select("id,rating,comment,status,created_at").eq("user_id",user.id).maybeSingle() : Promise.resolve({data:null,error:null})
+    ]);
+    if(!publicRows.error)setReviews(publicRows.data||[]);
+    if(!ownRow.error&&ownRow.data){setMine(ownRow.data);setRating(ownRow.data.rating);setComment(ownRow.data.comment||"");}
+    else if(!user){setMine(null);setRating(5);setComment("");}
+    setLoading(false);
+  }
+  useEffect(()=>{load();},[supabase,user?.id]);
+  async function submit(e) {
+    e.preventDefault();
+    if(!user){onLogin?.();return;}
+    if(comment.trim().length<10)return setMessage("Écrivez au moins 10 caractères pour expliquer votre expérience.");
+    setSaving(true);setMessage("");
+    const payload={user_id:user.id,rating,comment:comment.trim(),status:"pending",moderated_by:null,moderated_at:null,updated_at:new Date().toISOString()};
+    const {error}=await supabase.from("app_reviews").upsert(payload,{onConflict:"user_id"});
+    setSaving(false);
+    if(error){setMessage("Avis non enregistré : "+error.message);return;}
+    setMessage("Merci ! Votre avis a été envoyé et sera visible après vérification.");
+    await load();
+  }
+  const average=reviews.length?reviews.reduce((sum,r)=>sum+r.rating,0)/reviews.length:0;
+  return <section className="section" id="avis-tannayt">
+    <div className="section-heading"><div><div className="eyebrow">VOTRE EXPÉRIENCE COMPTE</div><h2>Que pensez-vous de TANNAYT ?</h2><p className="muted">Partagez votre expérience pour aider les prochains visiteurs à découvrir la plateforme.</p></div></div>
+    <div className="panel" style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.2fr)",gap:28,alignItems:"start"}}>
+      <div><div style={{fontSize:34,fontWeight:800,color:"#f2c45a"}}>{reviews.length?average.toFixed(1)+"/5":"—/5"}</div><div aria-label={reviews.length?("Note moyenne "+average.toFixed(1)+" sur 5"):"Aucune note"} style={{fontSize:25,color:"#f2c45a",letterSpacing:3}}>{reviews.length?"★".repeat(Math.round(average))+"☆".repeat(5-Math.round(average)):"☆☆☆☆☆"}</div><p className="muted">{reviews.length} avis public{reviews.length>1?"s":""}</p>
+        {user ? <form className="form-stack" onSubmit={submit}><b>{mine?"Modifier votre avis":"Donner votre avis"}</b><div><span className="muted">Votre note</span><div role="radiogroup" aria-label="Note de 1 à 5 étoiles" style={{display:"flex",gap:5,marginTop:7}}>{[1,2,3,4,5].map(n=><button type="button" key={n} onClick={()=>setRating(n)} aria-label={n+" étoile"+(n>1?"s":"")} aria-pressed={rating===n} style={{border:0,background:"transparent",fontSize:32,padding:0,color:n<=rating?"#f2c45a":"#8993a8"}}>★</button>)}</div></div><label className="field"><span>Votre commentaire (10 à 1 200 caractères)</span><textarea rows="4" maxLength={1200} minLength={10} value={comment} onChange={e=>setComment(e.target.value)} placeholder="Racontez votre expérience avec TANNAYT…" required/></label><button className="solid-btn" disabled={saving}>{saving?"Envoi…":mine?"Mettre à jour mon avis":"Envoyer mon avis"}</button>{message&&<p className="muted" role="status">{message}</p>}{mine?.status==="pending"&&<small className="muted">Votre avis est en attente de vérification.</small>}{mine?.status==="hidden"&&<small className="muted">Votre avis n'est pas publié. Vous pouvez le modifier puis le soumettre à nouveau.</small>}</form> : <><p className="muted">Connectez-vous pour déposer un avis. Un seul avis par compte ; vous pourrez le modifier.</p><button className="solid-btn" onClick={onLogin}>Se connecter pour noter</button></>}
+      </div>
+      <div><h3 style={{marginTop:0}}>Avis des utilisateurs</h3>{loading?<p className="muted">Chargement des avis…</p>:reviews.length?reviews.map(r=><article key={r.id} style={{padding:"14px 0",borderBottom:"1px solid #ffffff20",background:"transparent"}}><div style={{color:"#f2c45a",fontSize:19}}>{"★".repeat(r.rating)+"☆".repeat(5-r.rating)}</div><p>{r.comment}</p><small className="muted">Utilisateur TANNAYT · {new Date(r.created_at).toLocaleDateString("fr-FR")}</small></article>):<p className="muted">Les premiers avis apparaîtront ici après validation.</p>}</div>
+    </div>
+  </section>;
 }
 
 function PdgPresentation({onRequest,supabase}) {
@@ -686,7 +733,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
   const [counts,setCounts]=useState({trainers:0,clients:0});
   useEffect(()=>{supabase.rpc("get_pdg_user_counts").then(({data,error})=>{if(!error&&data)setCounts(data);});},[]);
 
-  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["payments","Paiements"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"],["lia","Lia personnelle"],["prospection","Prospection IA"],["coachs","Profils Coachs"]];
+  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["appreviews","Avis TANNAYT"],["payments","Paiements"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"],["lia","Lia personnelle"],["prospection","Prospection IA"],["coachs","Profils Coachs"]];
   async function saveItem(e) {
     e.preventDefault(); setSaving(true);
     const table=kind==="service"?"services":"formations";
@@ -705,7 +752,8 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
       {(tab==="services"?services:formations).map(x=><AdminOfferRow key={x.id} item={x} table={tab==="services"?"services":"formations"} onRefresh={onRefresh} toast={toast} setStatus={setStatus}/>) }
       {!((tab==="services"?services:formations).length)&&<p className="muted">Aucun élément pour le moment.</p>}
     </div>}
-    {tab==="payments"&&<FormationPaymentsAdmin toast={toast} onRefresh={onRefresh}/>}
+    {tab==="appreviews"&&<AppReviewsAdmin supabase={supabase} user={user} toast={toast}/>}
+    {tab==="payments"&&<FormationPaymentsAdmin toast={toast} onRefresh={onRefresh}/>
     {tab==="requests"&&<div className="panel"><h2>Demandes clients</h2>{requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{r.details}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(r.status)}</span><select value={r.status} onChange={async e=>{const {error}=await supabase.from("client_requests").update({status:e.target.value}).eq("id",r.id);if(error)toast(error.message);else{await onRefresh();toast("Demande mise à jour.");}}}><option value="new">Nouveau</option><option value="pending">En attente</option><option value="accepted">Accepté</option><option value="rejected">Refusé</option><option value="completed">Terminé</option></select></div></div>)}{!requests.length&&<p className="muted">Aucune demande enregistrée.</p>}</div>}
     {tab==="projects"&&<div className="panel"><h2>Projets clients</h2>{projects.map(p=><div className="data-row" key={p.id}><div><b>{p.title}</b><small>{p.details||"Sans détail"}</small></div><span className="status-pill">{statusLabel(p.status)} · {p.progress}%</span></div>)}{!projects.length&&<p className="muted">Aucun projet enregistré.</p>}</div>}
     {tab==="media"&&<Medias toast={toast}/>}
@@ -715,6 +763,17 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
     {tab==="coachs"&&<CoachProfileReview supabase={supabase} user={user} toast={toast}/>}
     {newItem&&<Modal close={()=>setNewItem(false)}><div className="modal-kicker">ADMINISTRATION</div><h2>Ajouter {kind==="service"?"un service":"une formation"}</h2><form className="form-stack" onSubmit={saveItem}><Field label="Titre" value={form.title} onChange={v=>setForm({...form,title:v})} required/><label className="field"><span>Description</span><textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><Field label="Catégorie" value={form.category} onChange={v=>setForm({...form,category:v})}/><Field label="Prix normal (GNF)" value={form.price} onChange={v=>setForm({...form,price:v})} type="number"/>{kind==="formation"&&<Field label="Prix promotionnel (GNF, facultatif)" value={form.promotional_price} onChange={v=>setForm({...form,promotional_price:v})} type="number"/>}{kind==="service"&&<Field label="URL de l’image" value={form.image_url} onChange={v=>setForm({...form,image_url:v})}/>}<label className="field"><span>Statut</span><select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><button className="solid-btn full" disabled={saving}>{saving?"Enregistrement…":"Enregistrer"} <Check size={17}/></button></form></Modal>}
   </section>;
+}
+
+
+function AppReviewsAdmin({supabase,user,toast}) {
+  const [rows,setRows]=useState([]);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState("");
+  async function load(){setLoading(true);const {data,error}=await supabase.from("app_reviews").select("id,user_id,rating,comment,status,created_at,admin_note").order("created_at",{ascending:false}).limit(150);if(error)toast("Chargement des avis impossible : "+error.message);else setRows(data||[]);setLoading(false);}
+  useEffect(()=>{load();},[]);
+  async function moderate(row,status){setBusy(row.id);const {error}=await supabase.from("app_reviews").update({status,moderated_by:user.id,moderated_at:new Date().toISOString()}).eq("id",row.id);setBusy("");if(error){toast("Mise à jour impossible : "+error.message);return;}toast(status==="published"?"Avis publié.":"Avis masqué.");await load();}
+  return <div className="panel"><div className="panel-heading"><h2>Avis sur TANNAYT</h2><button className="small-action" onClick={load}>Actualiser</button></div><p className="muted">Les avis sont publiés après vérification. Les utilisateurs ne peuvent pas modifier eux-mêmes leur statut de publication.</p>{loading?<p className="muted">Chargement…</p>:rows.length?rows.map(r=><article key={r.id} className="data-row" style={{display:"block"}}><div className="row-between"><b>{"★".repeat(r.rating)+"☆".repeat(5-r.rating)} · {r.status==="pending"?"En attente":r.status==="published"?"Publié":"Masqué"}</b><small>{new Date(r.created_at).toLocaleDateString("fr-FR")}</small></div><p>{r.comment}</p><div className="row-actions">{r.status!=="published"&&<button className="solid-btn" disabled={busy===r.id} onClick={()=>moderate(r,"published")}>Publier</button>}{r.status!=="hidden"&&<button className="outline-btn" disabled={busy===r.id} onClick={()=>moderate(r,"hidden")}>Masquer</button>}</div></article>):<p className="muted">Aucun avis enregistré.</p>}</div>;
 }
 
 function AdminOfferRow({item,table,onRefresh,toast,setStatus}) {
