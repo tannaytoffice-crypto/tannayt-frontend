@@ -205,7 +205,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);\n  const [authReturnPage, setAuthReturnPage] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authReturnPage, setAuthReturnPage] = useState(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
   const isPdg = profile?.role === "pdg";
