@@ -20,7 +20,7 @@ export default function CoachLearnerFollowups({ supabase, workspace, user }) {
     setLoading(true); setError("");
     const [c,e,q] = await Promise.all([
       supabase.from("trainer_courses").select("id,title").eq("workspace_id",workspace.id).order("created_at",{ascending:false}),
-      supabase.from("trainer_enrollments").select("id,status,course_id,student_contact_id,trainer_courses(title),crm_contacts(id,full_name,email,phone,marketing_consent,preferred_channel,marketing_opt_out_at)").eq("workspace_id",workspace.id).order("enrolled_at",{ascending:false}),
+      supabase.from("trainer_enrollments").select("id,status,course_id,student_contact_id,trainer_courses(title),crm_contacts:crm_contacts!trainer_enrollments_student_contact_id_workspace_id_fkey(id,full_name,email,phone,marketing_consent,preferred_channel,marketing_opt_out_at)").eq("workspace_id",workspace.id).order("enrolled_at",{ascending:false}),
       supabase.from("message_queue").select("id,recipient,channel,subject,message,status,scheduled_at,created_at").eq("workspace_id",workspace.id).order("scheduled_at",{ascending:false}).limit(60)
     ]);
     const failed=[c,e,q].find(x=>x.error);
@@ -58,7 +58,7 @@ export default function CoachLearnerFollowups({ supabase, workspace, user }) {
     const rows=eligible.map(enrollment=>{
       const contact=enrollment.crm_contacts;
       return {
-        workspace_id:workspace.id,contact_id:contact.id,user_id:user.id,
+        workspace_id:workspace.id,contact_id:contact.id,
         channel,recipient:channel==="email"?contact.email:contact.phone,
         subject:channel==="email"?(subject||null):null,
         message:personalize(message,enrollment),
