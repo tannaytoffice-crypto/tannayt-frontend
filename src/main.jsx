@@ -246,7 +246,7 @@ function App() {
     if (!p.error) setProfile(p.data);
     let requestsQuery = supabase.from("client_requests").select("*").order("created_at", { ascending: false });
     if (p.data?.role !== "pdg") requestsQuery = requestsQuery.eq("user_id", user.id);
-    const [r, pr, n] = await Promise.all([
+    const [r, pr, n, o] = await Promise.all([
       requestsQuery,
       supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
       supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8),
@@ -255,7 +255,7 @@ function App() {
     if (!r.error) setRequests(r.data || []);
     if (!pr.error) setProjects(pr.data || []);
     if (!n.error) setNotifications(n.data || []);
-    if (!arguments[0]?.id) setOrders([]);
+    if (!o.error) setOrders(o.data || []);
   }
 
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
