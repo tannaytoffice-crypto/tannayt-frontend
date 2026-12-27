@@ -569,14 +569,17 @@ function RequestModal({services,close,selected,user,onLogin,toast}) {
 function ClientArea({requests,projects,notifications,orders,user,onRefresh,onRequest}) {
   const [updates,setUpdates]=useState({});
   async function loadUpdates(id) { const {data}=await supabase.from("client_project_updates").select("*").eq("project_id",id).order("created_at",{ascending:false}); setUpdates(p=>({...p,[id]:data||[]})); }
+  async function markRead(id) { const {error}=await supabase.from("notifications").update({is_read:true}).eq("id",id); if(!error)await onRefresh(); }
   return <section className="section dashboard"><div className="eyebrow">ESPACE CLIENT</div><h1 className="page-title">Bonjour, bienvenue.</h1><p className="page-subtitle">{user.email} · Retrouvez ici vos échanges avec TANNAYT.</p>
-    <div className="stats-grid"><Stat label="Demandes envoyées" value={requests.length}/><Stat label="Projets suivis" value={projects.length}/><Stat label="Notifications" value={notifications.length}/></div>
+    <div className="stats-grid"><Stat label="Demandes envoyées" value={requests.length}/><Stat label="Projets suivis" value={projects.length}/><Stat label="Notifications non lues" value={notifications.filter(n=>!n.is_read).length}/></div>
     <div className="dashboard-columns"><div className="panel"><div className="panel-heading"><h2>Mes demandes</h2><button className="small-action" onClick={onRequest}><Plus size={16}/> Nouvelle demande</button></div>
       {requests.length?requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{new Date(r.created_at).toLocaleDateString("fr-FR")}</small></div><span className="status-pill">{statusLabel(r.status)}</span></div>):<p className="muted">Vous n’avez pas encore envoyé de demande.</p>}
     </div><div className="panel"><div className="panel-heading"><h2>Mes projets</h2></div>
       {projects.length?projects.map(p=><div className="project-row" key={p.id}><div className="row-between"><b>{p.title}</b><span>{p.progress||0}%</span></div><div className="progress"><i style={{width:`${Math.max(0,Math.min(100,p.progress||0))}%`}}/></div><div className="row-between muted"><small>{statusLabel(p.status)}</small><button className="link-button" onClick={()=>loadUpdates(p.id)}>Voir les mises à jour</button></div>{updates[p.id]?.map(u=><p className="update-note" key={u.id}>{u.message}</p>)}</div>):<p className="muted">Aucun projet n’est encore associé à votre compte.</p>}
     </div><div className="panel"><div className="panel-heading"><h2>Mes commandes</h2></div>
       {orders.length?orders.map(o=><div className="data-row" key={o.id}><div><b>{o.coach_stores?.store_name||"Boutique Coach"}</b><small>{new Date(o.created_at).toLocaleDateString("fr-FR")} · {o.coach_store_order_items?.map(i=>i.quantity+" × "+i.product_title).join(", ")}</small></div><div><span className="status-pill">{statusLabel(o.status)}</span><b style={{display:"block",textAlign:"right",marginTop:6}}>{money(o.total_amount)} {o.currency}</b></div></div>):<p className="muted">Aucune commande associée à ce compte pour le moment.</p>}
+    </div><div className="panel"><div className="panel-heading"><h2>Mes notifications</h2></div>
+      {notifications.length?notifications.map(n=><div className="data-row" key={n.id}><div><b>{n.title}</b><small>{n.message} · {new Date(n.created_at).toLocaleString("fr-FR")}</small></div>{!n.is_read&&<button className="small-action" onClick={()=>markRead(n.id)}>Marquer comme lue</button>}</div>):<p className="muted">Aucune notification pour le moment.</p>}
     </div></div>
   </section>;
 }
