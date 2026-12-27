@@ -49,7 +49,7 @@ function Hero({ onDiscover, onRequest }) {
     <img className="vh-globe" src={globe} alt="" />
     <img className="vh-pdg" src={pdgPhoto} alt="Le PDG de TANNAYT" />
     <img className="vh-ville" src={ville} alt="" />
-    <div className="vh-brand"><img src={logo} alt="TANNAYT" /><p>Agence d’Intelligence Artificielle<br />et d’Automatisation</p></div>
+    <div className="vh-brand"><img src={logo} alt="TANNAYT" /><p>Agence d’automatisation<br />et de formation</p></div>
     <aside><p>Une <b>vision.</b><br />Une <b>méthode.</b><br />Une <b>ambition.</b></p><strong>Alpha Abdoulaye Diallo</strong><span>PDG de TANNAYT</span></aside>
     <h1>Transformez vos idées <em>en résultats</em></h1>
     <div className="vh-motto"><b>Innover</b> • Automatiser • <b>Réussir</b></div>
@@ -297,7 +297,7 @@ function App() {
       {page==="account" && !session && <EmptyState title="Connectez-vous à votre espace" text="Votre espace client vous permet de suivre vos demandes et vos projets." action={()=>setAuthOpen(true)}/>}
     </main>
 
-    <footer><div className="footer-brand"><span className="brand-mark">T</span><b>TANNAYT</b></div><p>Agence d’automatisation et d’intelligence artificielle.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} TANNAYT. Tous droits réservés.</span><span>Guinée · Afrique de l’Ouest</span></div></footer>
+    <footer><div className="footer-brand"><span className="brand-mark">T</span><b>TANNAYT</b></div><p>Agence d’automatisation et de formation, spécialisée en intelligence artificielle et en développement des compétences.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} TANNAYT. Tous droits réservés.</span><span>Guinée · Afrique de l’Ouest</span></div></footer>
 
     {requestOpen && <RequestModal services={services} close={()=>setRequestOpen(false)} selected={selectedService} user={session?.user} onLogin={()=>setAuthOpen(true)} toast={toast}/>}
     {authOpen && <AuthModal close={()=>setAuthOpen(false)} onDone={async()=>{setAuthOpen(false);if(requestOpen)return;if(authReturnPage){setPage(authReturnPage);setAuthReturnPage(null);return;}const {data:{user}}=await supabase.auth.getUser();if(!user){setPage("account");return;}const {data:currentProfile}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();setPage(currentProfile?.role==="pdg"?"admin":currentProfile?.role==="trainer"?"coach":"account");}} toast={toast}/>}
