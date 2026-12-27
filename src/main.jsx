@@ -608,6 +608,75 @@ function ClientArea({supabase,requests,courseRequests,courseLessons,projects,not
   </section>;
 }
 
+function FormationPurchaseModal({formation,user,close,onLogin,onRefresh,toast}) {
+  const [settings,setSettings]=useState(null),[order,setOrder]=useState(null),[reference,setReference]=useState(""),[note,setNote]=useState(""),[busy,setBusy]=useState(false),[info,setInfo]=useState("");
+  useEffect(()=>{if(!user){setInfo("Connectez-vous pour commander cette offre.");return;}supabase.from("formation_payment_settings").select("orange_money_number,account_holder,instructions,active").eq("id",1).maybeSingle().then(({data,error})=>{if(error)setInfo("Impossible de charger les instructions de paiement.");else setSettings(data);});},[user?.id]);
+  async function createOrder(){
+    if(!user)return onLogin();
+    setBusy(true);setInfo("");
+    const {data,error}=await supabase.rpc("create_formation_order",{p_formation_id:formation.id});
+    if(error){setInfo(error.message);setBusy(false);return;}
+    const {data:row,error:readError}=await supabase.from("formation_orders").select("*").eq("id",data).single();
+    setBusy(false);
+    if(readError){setInfo("Commande créée. Retrouvez-la dans votre espace client.");await onRefresh();return;}
+    setOrder(row);
+  }
+  async function submitPayment(){
+    if(reference.trim().length<3){setInfo("Saisissez la référence du transfert Orange Money.");return;}
+    setBusy(true);setInfo("");
+    const {error}=await supabase.rpc("submit_formation_payment",{p_order_id:order.id,p_reference:reference,p_note:note||null});
+    setBusy(false);
+    if(error){setInfo(error.message);return;}
+    toast("Paiement signalé. Il sera vérifié par le PDG.");await onRefresh();close();
+  }
+  const price=order?.amount ?? formation.promotional_price ?? formation.price;
+  return <Modal close={close}><div className="modal-kicker">COMMANDE TANNAYT</div><h2>{formation.title}</h2><p className="modal-desc">Vous achetez uniquement cette offre. Les autres ateliers et l’e-book ne sont pas inclus.</p>
+    {!user?<><p>Connectez-vous pour continuer.</p><button className="solid-btn full" onClick={onLogin}>Se connecter</button></>:!order?<><div className="panel" style={{padding:14}}><b>Montant à payer : {price==null?"Prix non défini":money(price)}</b><p className="muted">Paiement manuel Orange Money. L’accès sera débloqué uniquement après vérification de la réception par TANNAYT.</p></div>
+      {settings?.active&&settings?.orange_money_number?<><p><b>Numéro Orange Money :</b> {settings.orange_money_number}{settings.account_holder?" · "+settings.account_holder:""}</p><p className="muted" style={{whiteSpace:"pre-wrap"}}>{settings.instructions||"Effectuez le transfert puis signalez-le ici."}</p><button className="solid-btn full" disabled={busy} onClick={createOrder}>{busy?"Préparation…":"Continuer vers le paiement"}</button></>:<p className="muted">Le numéro Orange Money n’est pas encore configuré par TANNAYT.</p>}</>:<><div className="panel" style={{padding:14}}><b>À envoyer : {money(order.amount)} {order.currency}</b><p><b>Numéro Orange Money :</b> {settings?.orange_money_number}</p>{settings?.account_holder&&<p>Titulaire : {settings.account_holder}</p>}<p className="muted" style={{whiteSpace:"pre-wrap"}}>{settings?.instructions||"Envoyez le montant exact puis indiquez la référence du transfert."}</p></div>
+      <form className="form-stack" onSubmit={e=>{e.preventDefault();submitPayment();}}><Field label="Référence du transfert" value={reference} onChange={setReference} required/><label className="field"><span>Précision (facultatif)</span><textarea rows="2" value={note} onChange={e=>setNote(e.target.value)} placeholder="Nom utilisé pour le transfert, heure approximative…"/></label><button className="solid-btn full" disabled={busy}>{busy?"Envoi…":"J’ai effectué le paiement"}</button></form></>}
+    {info&&<p role="status" className="muted">{info}</p>}
+  </Modal>;
+}
+
+function FormationOrdersPanel({orders,access}) {
+  const labels={pending_payment:"Paiement à effectuer",payment_submitted:"Paiement à vérifier",paid:"Payé · accès débloqué",rejected:"Paiement non confirmé",cancelled:"Annulée"};
+  return <div className="panel"><h2>Mes achats DU RÊVE À L’ACTION</h2>
+    {access?.length>0&&<div style={{marginBottom:16}}><b>Mes accès débloqués</b>{access.map(a=><article key={a.id} className="data-row" style={{display:"block"}}><b>{a.formations?.title||"Offre achetée"}</b><small>Accès confirmé le {new Date(a.granted_at).toLocaleDateString("fr-FR")}</small><p className="muted">Votre accès à cette offre est activé. Les ressources pédagogiques seront affichées dans cet espace au fur et à mesure de leur publication.</p></article>)}</div>}
+    {orders?.length?orders.map(o=><div className="data-row" key={o.id}><div><b>{o.title_snapshot}</b><small>{money(o.amount)} {o.currency} · {new Date(o.created_at).toLocaleDateString("fr-FR")}</small>{o.payment_reference&&<small>Référence : {o.payment_reference}</small>}</div><span className="status-pill">{labels[o.status]||o.status}</span></div>):<p className="muted">Aucun achat enregistré pour le moment.</p>}
+  </div>;
+}
+
+function FormationPaymentsAdmin({toast,onRefresh}) {
+  const [settings,setSettings]=useState({orange_money_number:"",account_holder:"",instructions:"",active:false});
+  const [orders,setOrders]=useState([]),[profiles,setProfiles]=useState({}),[busy,setBusy]=useState(false),[info,setInfo]=useState("");
+  async function load(){
+    const [s,o]=await Promise.all([supabase.from("formation_payment_settings").select("*").eq("id",1).maybeSingle(),supabase.from("formation_orders").select("*").order("created_at",{ascending:false}).limit(100)]);
+    if(s.data)setSettings(s.data);
+    if(o.error){setInfo("Lecture des commandes impossible : "+o.error.message);return;}
+    setOrders(o.data||[]);
+    const ids=[...new Set((o.data||[]).map(x=>x.user_id))];
+    if(ids.length){const p=await supabase.from("profiles").select("id,full_name,email,phone").in("id",ids);if(!p.error)setProfiles(Object.fromEntries((p.data||[]).map(x=>[x.id,x])));}
+  }
+  useEffect(()=>{load();},[]);
+  async function saveSettings(e){
+    e.preventDefault();setBusy(true);setInfo("");
+    const {error}=await supabase.from("formation_payment_settings").upsert({...settings,id:1,updated_at:new Date().toISOString()});
+    setBusy(false);if(error){setInfo("Enregistrement impossible : "+error.message);return;}setInfo("Instructions Orange Money enregistrées.");
+  }
+  async function decide(order,approve){
+    if(!window.confirm(approve?"Confirmer que l’argent est bien reçu et débloquer cette offre ?":"Refuser cette déclaration de paiement ?"))return;
+    setBusy(true);setInfo("");
+    const {error}=await supabase.rpc(approve?"confirm_formation_payment":"reject_formation_payment",{p_order_id:order.id,...(!approve?{p_reason:"Paiement non confirmé après vérification."}:{})});
+    setBusy(false);if(error){setInfo(error.message);return;}setInfo(approve?"Paiement confirmé : accès débloqué.":"Paiement refusé.");await load();await onRefresh();
+  }
+  return <div className="panel"><h2>Paiements Orange Money · formations</h2>
+    <form className="form-stack" onSubmit={saveSettings}><Field label="Numéro Orange Money personnel" value={settings.orange_money_number||""} onChange={v=>setSettings(s=>({...s,orange_money_number:v}))} required/><Field label="Nom du titulaire (facultatif)" value={settings.account_holder||""} onChange={v=>setSettings(s=>({...s,account_holder:v}))}/><label className="field"><span>Instructions à afficher aux clients</span><textarea rows="3" value={settings.instructions||""} onChange={e=>setSettings(s=>({...s,instructions:e.target.value}))}/></label><label className="checkline"><input type="checkbox" checked={!!settings.active} onChange={e=>setSettings(s=>({...s,active:e.target.checked}))}/><span>Activer l’affichage du paiement Orange Money</span></label><button className="solid-btn" disabled={busy}>{busy?"Enregistrement…":"Enregistrer les paramètres"}</button></form>
+    {info&&<p role="status">{info}</p>}<hr/><div className="panel-heading"><h3>Déclarations de paiement</h3><button className="small-action" onClick={load}>Actualiser</button></div>
+    {orders.length?orders.map(o=><article className="data-row" key={o.id} style={{display:"block"}}><div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><div><b>{o.title_snapshot}</b><small>{profiles[o.user_id]?.full_name||profiles[o.user_id]?.email||o.user_id}</small><small>{profiles[o.user_id]?.phone||"Téléphone non renseigné"} · {money(o.amount)} {o.currency}</small><small>Référence : {o.payment_reference||"Non fournie"}</small>{o.payment_note&&<small>Note : {o.payment_note}</small>}</div><span className="status-pill">{({pending_payment:"À payer",payment_submitted:"À vérifier",paid:"Payé",rejected:"Refusé",cancelled:"Annulé"})[o.status]||o.status}</span></div>
+      {o.status==="payment_submitted"&&<div className="row-actions" style={{marginTop:10}}><button className="solid-btn" disabled={busy} onClick={()=>decide(o,true)}>Paiement reçu · débloquer</button><button className="outline-btn" disabled={busy} onClick={()=>decide(o,false)}>Refuser</button></div>}</article>):<p className="muted">Aucune commande enregistrée.</p>}
+  </div>;
+}
+
 function AdminArea({services,formations,requests,projects,onRefresh,toast,user}) {
   const [tab,setTab]=useState("overview");
   const [newItem,setNewItem]=useState(false);
