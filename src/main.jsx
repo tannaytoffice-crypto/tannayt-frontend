@@ -197,6 +197,7 @@ function App() {
   const [notifications, setNotifications] = useState([]);
   const [orders, setOrders] = useState([]);
   const [courseRequests, setCourseRequests] = useState([]);
+  const [courseLessons, setCourseLessons] = useState([]);
   const [page, setPage] = useState(() => {
     const requestedPage = new URLSearchParams(window.location.search).get("page");
     return ["home", "services", "formations", "workflows", "pdg"].includes(requestedPage) ? requestedPage : "home";
@@ -228,7 +229,7 @@ function App() {
 
   useEffect(() => {
     if (session?.user) loadPrivate(session.user);
-    else { setProfile(null); setRequests([]); setProjects([]); setNotifications([]); setOrders([]); setCourseRequests([]); }
+    else { setProfile(null); setRequests([]); setProjects([]); setNotifications([]); setOrders([]); setCourseRequests([]); setCourseLessons([]); }
   }, [session]);
 
   async function loadPublic() {
@@ -256,13 +257,20 @@ function App() {
       supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
       supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8),
       supabase.from("coach_store_orders").select("id,buyer_name,total_amount,currency,status,created_at,coach_stores(store_name),coach_store_order_items(product_title,quantity,line_total)").eq("buyer_user_id", user.id).order("created_at", { ascending: false }).limit(50),
-      supabase.from("trainer_enrollment_requests").select("id,student_user_id,student_name,student_email,student_phone,status,created_at,responded_at,coach_note,trainer_courses(title,price,currency)").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(50)
+      supabase.from("trainer_enrollment_requests").select("id,course_id,student_user_id,student_name,student_email,student_phone,status,created_at,responded_at,coach_note,trainer_courses(title,price,currency)").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(50)
     ]);
     if (!r.error) setRequests(r.data || []);
     if (!pr.error) setProjects(pr.data || []);
     if (!n.error) setNotifications(n.data || []);
     if (!o.error) setOrders(o.data || []);
-    if (!cr.error) setCourseRequests(cr.data || []);
+    if (!cr.error) {
+      const rows=cr.data||[]; setCourseRequests(rows);
+      const acceptedIds=rows.filter(x=>x.status==="accepted").map(x=>x.course_id);
+      if(acceptedIds.length){
+        const lessons=await supabase.from("trainer_course_lessons").select("id,course_id,title,content,resource_url,sort_order").in("course_id",acceptedIds).eq("is_published",true).order("sort_order");
+        if(!lessons.error)setCourseLessons(lessons.data||[]);
+      } else setCourseLessons([]);
+    }
   }
 
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
@@ -303,7 +311,7 @@ function App() {
       {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>setAuthOpen(true)} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
             {page==="coach" && session && profile?.role==="trainer" && <CoachWorkspace supabase={supabase} user={session.user} onBack={()=>setPage("home")}/>}
-      {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
+      {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} courseLessons={courseLessons} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="pdg" && <><PdgPresentation supabase={supabase} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/><PdgSpace isPdg={!!session&&isPdg}/></>}
       {page==="admin" && session && isPdg && <AdminArea services={services} formations={formations} requests={requests} projects={projects} onRefresh={async()=>{await loadPublic();await loadPrivate(session.user)}} toast={toast} user={session.user}/>}
@@ -573,7 +581,7 @@ function RequestModal({services,close,selected,user,onLogin,toast}) {
   </Modal>;
 }
 
-function ClientArea({requests,courseRequests,projects,notifications,orders,user,onRefresh,onRequest}) {
+function ClientArea({requests,courseRequests,courseLessons,projects,notifications,orders,user,onRefresh,onRequest}) {
   const [updates,setUpdates]=useState({});
   async function loadUpdates(id) { const {data}=await supabase.from("client_project_updates").select("*").eq("project_id",id).order("created_at",{ascending:false}); setUpdates(p=>({...p,[id]:data||[]})); }
   async function markRead(id) { const {error}=await supabase.from("notifications").update({is_read:true}).eq("id",id); if(!error)await onRefresh(); }
@@ -581,6 +589,10 @@ function ClientArea({requests,courseRequests,projects,notifications,orders,user,
     <div className="stats-grid"><Stat label="Demandes envoyées" value={requests.length}/><Stat label="Projets suivis" value={projects.length}/><Stat label="Notifications non lues" value={notifications.filter(n=>!n.is_read).length}/></div>
     <div className="panel"><div className="panel-heading"><h2>Mes demandes d'inscription aux formations</h2><button className="small-action" onClick={onRefresh}>Actualiser</button></div>
       {courseRequests?.length?courseRequests.map(r=><div className="data-row" key={r.id}><div><b>{r.trainer_courses?.title||"Formation Coach"}</b><small>{new Date(r.created_at).toLocaleDateString("fr-FR")} · {r.trainer_courses?.price==null?"Prix à confirmer":money(r.trainer_courses.price)+" "+(r.trainer_courses.currency||"GNF")}</small>{r.coach_note&&<small>Message du Coach : {r.coach_note}</small>}</div><span className="status-pill">{({pending:"En attente du Coach",accepted:"Acceptée",rejected:"Refusée",cancelled:"Annulée"})[r.status]||r.status}</span></div>):<p className="muted">Vous n'avez pas encore demandé d'inscription à une formation de Coach.</p>}
+    </div><div className="panel"><div className="panel-heading"><h2>Mes formations et mes cours</h2></div>
+      {courseRequests?.filter(r=>r.status==="accepted").length?courseRequests.filter(r=>r.status==="accepted").map(r=><article key={r.id} style={{padding:"12px 0",borderBottom:"1px solid var(--line)"}}><b>{r.trainer_courses?.title||"Formation"}</b>
+        {(courseLessons||[]).filter(l=>l.course_id===r.course_id).length?(courseLessons||[]).filter(l=>l.course_id===r.course_id).map((l,i)=><div key={l.id} style={{padding:"10px 0"}}><b>{i+1}. {l.title}</b>{l.content&&<p className="muted" style={{whiteSpace:"pre-wrap"}}>{l.content}</p>}{l.resource_url&&<a href={l.resource_url} target="_blank" rel="noreferrer">Ouvrir le document ou la vidéo</a>}</div>):<p className="muted">Votre inscription est acceptée. Le Coach n'a pas encore publié de leçon pour cette formation.</p>}
+      </article>):<p className="muted">Les cours apparaîtront ici après l'acceptation de votre demande par le Coach.</p>}
     </div><div className="dashboard-columns"><div className="panel"><div className="panel-heading"><h2>Mes demandes</h2><button className="small-action" onClick={onRequest}><Plus size={16}/> Nouvelle demande</button></div>
       {requests.length?requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{new Date(r.created_at).toLocaleDateString("fr-FR")}</small></div><span className="status-pill">{statusLabel(r.status)}</span></div>):<p className="muted">Vous n’avez pas encore envoyé de demande.</p>}
     </div><div className="panel"><div className="panel-heading"><h2>Mes projets</h2></div>
