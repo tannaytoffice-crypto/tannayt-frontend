@@ -205,7 +205,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);\n  const [authReturnPage, setAuthReturnPage] = useState(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
   const isPdg = profile?.role === "pdg";
@@ -308,7 +308,7 @@ function App() {
     <main>
       {page==="home" && <Home services={services} formations={formations} onNavigate={setPage} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="services" && <Catalog title="Nos services" subtitle="Des solutions concrètes pour structurer, développer et automatiser votre activité." items={services} kind="service" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
-      {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>setAuthOpen(true)} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
+      {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>{setAuthReturnPage("formations");setAuthOpen(true);}} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
             {page==="coach" && session && profile?.role==="trainer" && <CoachWorkspace supabase={supabase} user={session.user} onBack={()=>setPage("home")}/>}
       {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} courseLessons={courseLessons} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
@@ -322,7 +322,7 @@ function App() {
     <footer><div className="footer-brand"><span className="brand-mark">T</span><b>TANNAYT</b></div><p>Agence d’automatisation et d’intelligence artificielle.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} TANNAYT. Tous droits réservés.</span><span>Guinée · Afrique de l’Ouest</span></div></footer>
 
     {requestOpen && <RequestModal services={services} close={()=>setRequestOpen(false)} selected={selectedService} user={session?.user} onLogin={()=>setAuthOpen(true)} toast={toast}/>}
-    {authOpen && <AuthModal close={()=>setAuthOpen(false)} onDone={async()=>{setAuthOpen(false);if(requestOpen)return;const {data:{user}}=await supabase.auth.getUser();if(!user){setPage("account");return;}const {data:currentProfile}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();setPage(currentProfile?.role==="pdg"?"admin":currentProfile?.role==="trainer"?"coach":"account");}} toast={toast}/>}
+    {authOpen && <AuthModal close={()=>setAuthOpen(false)} onDone={async()=>{setAuthOpen(false);if(requestOpen)return;if(authReturnPage){setPage(authReturnPage);setAuthReturnPage(null);return;}const {data:{user}}=await supabase.auth.getUser();if(!user){setPage("account");return;}const {data:currentProfile}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();setPage(currentProfile?.role==="pdg"?"admin":currentProfile?.role==="trainer"?"coach":"account");}} toast={toast}/>}
   </div>;
 }
 
