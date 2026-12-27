@@ -195,7 +195,10 @@ function App() {
   const [projects, setProjects] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [page, setPage] = useState("home");
+  const [page, setPage] = useState(() => {
+    const requestedPage = new URLSearchParams(window.location.search).get("page");
+    return ["home", "services", "formations", "workflows", "pdg"].includes(requestedPage) ? requestedPage : "home";
+  });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
