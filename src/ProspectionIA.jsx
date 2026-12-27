@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, RefreshCw, Search, ExternalLink, ShieldCheck } from "lucide-react";
+import { ArrowRight, RefreshCw, Search, ExternalLink, ShieldCheck, Check, X, Mail, MessageCircle } from "lucide-react";
 
 const value = (v) => (v === null || v === undefined || v === "" ? "À compléter / vérifier" : v);
 
@@ -18,6 +18,7 @@ export default function ProspectionIA({ supabase, toast }) {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("Tous");
   const [search, setSearch] = useState("");
+  const [reviewingId, setReviewingId] = useState(null);
 
   async function loadLeads() {
     const { data, error } = await supabase.from("prospecting_leads").select("*")
@@ -29,6 +30,27 @@ export default function ProspectionIA({ supabase, toast }) {
   }
 
   useEffect(() => { loadLeads(); }, []);
+
+  async function reviewLead(lead, decision) {
+    if (reviewingId) return;
+    setReviewingId(lead.id);
+    setError("");
+    try {
+      const reviewedAt = new Date().toISOString();
+      const { error } = await supabase.from("prospecting_leads").update({
+        approval_status: decision,
+        reviewed_at: reviewedAt
+      }).eq("id", lead.id);
+      if (error) throw error;
+      setLeads((current) => current.map((item) => item.id === lead.id
+        ? { ...item, approval_status: decision, reviewed_at: reviewedAt } : item));
+      toast(decision === "approved" ? "Brouillon validé par le PDG." : "Brouillon refusé.");
+    } catch (err) {
+      setError(err?.message || "La décision n'a pas pu être enregistrée.");
+    } finally {
+      setReviewingId(null);
+    }
+  }
 
   async function launch(e) {
     e.preventDefault();
@@ -67,7 +89,7 @@ export default function ProspectionIA({ supabase, toast }) {
 
   return (
     <>
-    <style>{`.prospecting-panel{color:#eef1fa}.prospecting-panel .muted{color:#cbd4e8}.prospecting-panel .prospect-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}.prospecting-panel .prospect-stats>div{padding:14px;border:1px solid #c9982a66;border-radius:10px;background:#071633}.prospecting-panel .prospect-stats small{display:block;color:#cbd4e8;font-size:11px}.prospecting-panel .prospect-stats b{display:block;color:#f2c45a;font-size:25px;margin-top:5px}.prospect-info{display:grid;grid-template-columns:minmax(120px,28%) 1fr;gap:12px;padding:9px 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}.prospect-info>b{color:#f2c45a;font-size:12px}.prospect-info>span{color:#eef1fa;font-size:13px}.prospect-info a{color:#f2c45a}.prospect-list-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:28px 0 12px}.prospect-list-heading h3{font-size:19px!important}.prospect-search{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #66708f;border-radius:8px}.prospect-search input{min-width:0;border:0;background:transparent;color:#fff;outline:0}.prospect-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.prospect-filters button{border:1px solid #c9982a66;border-radius:20px;padding:7px 12px;background:#071633;color:#eef1fa}.prospect-filters button.selected{background:#e3b649;color:#07122b}.prospect-card{border:1px solid #c9982a66;border-radius:10px;margin:10px 0;background:#071633;overflow:hidden}.prospect-card summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px;cursor:pointer;list-style:none}.prospect-card summary::-webkit-details-marker{display:none}.prospect-card summary b{display:block;color:#f2c45a}.prospect-card summary small{display:block;color:#cbd4e8;margin-top:5px}.prospect-grade{padding:6px 10px;border-radius:20px;background:#e3b649;color:#07122b;font-size:12px;font-weight:800;white-space:nowrap}.prospect-details{padding:0 15px 15px}.prospect-details h4{color:#f2c45a;margin:20px 0 8px}.prospect-approval{display:flex;gap:8px;align-items:flex-start;color:#f2d99a;font-size:12px;padding:12px;background:#15264a;border-radius:8px}.prospect-error{color:#ffb6a8!important}.prospecting-panel .field input,.prospecting-panel .field textarea{background:#050c24;color:#fff;border-color:#66708f}@media(max-width:650px){.prospecting-panel .prospect-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.prospect-list-heading{align-items:stretch;flex-direction:column}.prospect-search input{width:100%}.prospect-info{grid-template-columns:1fr;gap:4px}.prospect-card summary{align-items:flex-start}.prospect-grade{font-size:10px}}`}</style>
+    <style>{`.prospecting-panel{color:#eef1fa}.prospecting-panel .muted{color:#cbd4e8}.prospecting-panel .prospect-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}.prospecting-panel .prospect-stats>div{padding:14px;border:1px solid #c9982a66;border-radius:10px;background:#071633}.prospecting-panel .prospect-stats small{display:block;color:#cbd4e8;font-size:11px}.prospecting-panel .prospect-stats b{display:block;color:#f2c45a;font-size:25px;margin-top:5px}.prospect-info{display:grid;grid-template-columns:minmax(120px,28%) 1fr;gap:12px;padding:9px 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}.prospect-info>b{color:#f2c45a;font-size:12px}.prospect-info>span{color:#eef1fa;font-size:13px}.prospect-info a{color:#f2c45a}.prospect-list-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:28px 0 12px}.prospect-list-heading h3{font-size:19px!important}.prospect-search{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #66708f;border-radius:8px}.prospect-search input{min-width:0;border:0;background:transparent;color:#fff;outline:0}.prospect-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.prospect-filters button{border:1px solid #c9982a66;border-radius:20px;padding:7px 12px;background:#071633;color:#eef1fa}.prospect-filters button.selected{background:#e3b649;color:#07122b}.prospect-card{border:1px solid #c9982a66;border-radius:10px;margin:10px 0;background:#071633;overflow:hidden}.prospect-card summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px;cursor:pointer;list-style:none}.prospect-card summary::-webkit-details-marker{display:none}.prospect-card summary b{display:block;color:#f2c45a}.prospect-card summary small{display:block;color:#cbd4e8;margin-top:5px}.prospect-grade{padding:6px 10px;border-radius:20px;background:#e3b649;color:#07122b;font-size:12px;font-weight:800;white-space:nowrap}.prospect-details{padding:0 15px 15px}.prospect-details h4{color:#f2c45a;margin:20px 0 8px}.prospect-approval{display:flex;gap:8px;align-items:flex-start;color:#f2d99a;font-size:12px;padding:12px;background:#15264a;border-radius:8px}.prospect-review-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.prospect-review-actions button,.prospect-review-actions a{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #d4aa4e;border-radius:8px;padding:10px 13px;background:#e3b649;color:#07122b;font-weight:700;text-decoration:none;font-size:12px}.prospect-review-actions .reject{background:transparent;color:#f2d99a}.prospect-review-status{font-size:12px;color:#f2d99a;margin:8px 0}.prospect-error{color:#ffb6a8!important}.prospecting-panel .field input,.prospecting-panel .field textarea{background:#050c24;color:#fff;border-color:#66708f}@media(max-width:650px){.prospecting-panel .prospect-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.prospect-list-heading{align-items:stretch;flex-direction:column}.prospect-search input{width:100%}.prospect-info{grid-template-columns:1fr;gap:4px}.prospect-card summary{align-items:flex-start}.prospect-grade{font-size:10px}}`}</style>
     <div className="panel prospecting-panel">
       <div className="panel-heading">
         <div>
@@ -132,8 +154,17 @@ export default function ProspectionIA({ supabase, toast }) {
             <h4>Brouillon à valider par le PDG</h4>
             <Info label="Objet du message">{lead.draft_subject}</Info>
             <Info label="Message préparé">{lead.draft_message}</Info>
+            <p className="prospect-review-status">Décision PDG : {lead.approval_status === "approved" ? "Brouillon validé" : lead.approval_status === "rejected" ? "Brouillon refusé" : "En attente de validation"}</p>
+            <div className="prospect-review-actions">
+              {lead.approval_status !== "approved" && <button type="button" disabled={reviewingId === lead.id}
+                onClick={() => reviewLead(lead, "approved")}><Check size={15}/>{reviewingId === lead.id ? "Enregistrement…" : "Valider le brouillon"}</button>}
+              {lead.approval_status !== "rejected" && <button type="button" className="reject" disabled={reviewingId === lead.id}
+                onClick={() => reviewLead(lead, "rejected")}><X size={15}/>Refuser</button>}
+              {lead.approval_status === "approved" && lead.contact_email && <a href={`mailto:${encodeURIComponent(lead.contact_email)}?subject=${encodeURIComponent(lead.draft_subject || "")}&body=${encodeURIComponent(lead.draft_message || "")}`}><Mail size={15}/>Ouvrir l'e-mail</a>}
+              {lead.approval_status === "approved" && !lead.contact_email && lead.contact_phone && <a href={`https://wa.me/${String(lead.contact_phone).replace(/[^0-9]/g, "")}?text=${encodeURIComponent(lead.draft_message || "")}`} target="_blank" rel="noreferrer"><MessageCircle size={15}/>Préparer WhatsApp</a>}
+            </div>
             <p className="prospect-approval"><ShieldCheck size={15} />
-              Aucun message n'est envoyé automatiquement. Toute prise de contact attend l'accord explicite du PDG.</p>
+              La validation autorise la préparation du contact. L'e-mail ou WhatsApp s'ouvre ensuite pour relecture et envoi manuel. TANNAYT n'envoie rien en arrière-plan.</p>
           </div>
         </details>)}
     </div>
