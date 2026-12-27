@@ -13,7 +13,7 @@
   "theme_color": "#10243f",
   "icons": [
     {
-      "src": "/tannayt-icon.svg",
+      "src": "/tannayt-icon-v2.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
