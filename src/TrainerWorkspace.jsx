@@ -61,7 +61,7 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
   const fields = {
     student:[["full_name","Nom complet","text",true],["phone","Téléphone","tel"],["email","E-mail","email"],["notes","Notes","textarea"]],
     course:[["title","Nom de la formation","text",true],["description","Description","textarea"],["price","Prix (GNF)","number"]],
-    session:[["title","Titre de la séance","text",true],["starts_at","Date et heure","datetime-local",true],["location","Lieu","text"],["notes","Notes","textarea"]],
+    session:[["title","Titre de la séance","text",true],["starts_at","Date et heure","datetime-local",true],["location","Lieu ou lien de réunion en ligne (Meet, etc.)","text"],["notes","Notes","textarea"]],
     reminder:[["title","Titre du rappel","text",true],["message","Détail","textarea"],["due_at","Date et heure","datetime-local",true]]
   };
   function openForm(kind, extra={}) { setForm({kind,...extra,due_at:new Date(Date.now()+3600000).toISOString().slice(0,16),starts_at:new Date(Date.now()+3600000).toISOString().slice(0,16)}); setShowForm(true); }
