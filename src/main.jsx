@@ -167,6 +167,9 @@ function App() {
   const [orders, setOrders] = useState([]);
   const [courseRequests, setCourseRequests] = useState([]);
   const [courseLessons, setCourseLessons] = useState([]);
+  const [formationOrders, setFormationOrders] = useState([]);
+  const [formationAccess, setFormationAccess] = useState([]);
+  const [selectedFormation, setSelectedFormation] = useState(null);
   const [page, setPage] = useState(() => {
     const requestedPage = new URLSearchParams(window.location.search).get("page");
     return ["home", "services", "formations", "workflows", "pdg"].includes(requestedPage) ? requestedPage : "home";
@@ -199,7 +202,7 @@ function App() {
 
   useEffect(() => {
     if (session?.user) loadPrivate(session.user);
-    else { setProfile(null); setRequests([]); setProjects([]); setNotifications([]); setOrders([]); setCourseRequests([]); setCourseLessons([]); }
+    else { setProfile(null); setRequests([]); setProjects([]); setNotifications([]); setOrders([]); setCourseRequests([]); setCourseLessons([]); setFormationOrders([]); setFormationAccess([]); }
   }, [session]);
 
   async function loadPublic() {
@@ -249,6 +252,10 @@ function App() {
         if(!lessons.error)setCourseLessons(lessons.data||[]);
       } else setCourseLessons([]);
     }
+    const foResult = await supabase.from("formation_orders").select("id,formation_id,title_snapshot,amount,currency,status,payment_reference,payment_submitted_at,created_at,verified_at").order("created_at",{ascending:false}).limit(50);
+    if (!foResult.error) setFormationOrders(foResult.data||[]);
+    const faResult = await supabase.from("formation_access").select("id,formation_id,order_id,granted_at,formations(title,description,content)").order("granted_at",{ascending:false}).limit(100);
+    if (!faResult.error) setFormationAccess(faResult.data||[]);
   }
 
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
