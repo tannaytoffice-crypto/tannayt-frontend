@@ -381,7 +381,7 @@ function OfferCard({item,kind="service",onClick}) {
     {item.media?.length ? null : item.image_url ? <img className="offer-image" src={item.image_url} alt="" /> : <div className="offer-image placeholder"><Sparkles size={30}/></div>}
     <div className="offer-content"><div className="offer-meta"><span>{item.category || (kind==="formation"?"Formation":kind==="workflow"?"Solution":"Prestation")}</span>{item.featured&&<span className="featured">À découvrir</span>}</div>
       <h3>{item.title}</h3><p>{item.description || "Une solution conçue pour répondre à vos objectifs."}</p>
-      <div className="offer-bottom"><div>{old!=null&&<del>{money(old)}</del>}<b>{money(price)}</b></div><button className="round-arrow" onClick={onClick}><ArrowRight size={18}/></button></div>
+      <div className="offer-bottom"><div>{old!=null&&<del>{money(old)}</del>}<b>{price == null ? "Sur demande" : money(price)}</b></div><button className="round-arrow" onClick={onClick}><ArrowRight size={18}/></button></div>
     </div>
   </article>;
 }
