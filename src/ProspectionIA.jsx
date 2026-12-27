@@ -66,6 +66,8 @@ export default function ProspectionIA({ supabase, toast }) {
   }).length;
 
   return (
+    <>
+    <style>{`.prospecting-panel{color:#eef1fa}.prospecting-panel .muted{color:#cbd4e8}.prospecting-panel .prospect-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}.prospecting-panel .prospect-stats>div{padding:14px;border:1px solid #c9982a66;border-radius:10px;background:#071633}.prospecting-panel .prospect-stats small{display:block;color:#cbd4e8;font-size:11px}.prospecting-panel .prospect-stats b{display:block;color:#f2c45a;font-size:25px;margin-top:5px}.prospect-info{display:grid;grid-template-columns:minmax(120px,28%) 1fr;gap:12px;padding:9px 0;border-bottom:1px solid #ffffff18;overflow-wrap:anywhere}.prospect-info>b{color:#f2c45a;font-size:12px}.prospect-info>span{color:#eef1fa;font-size:13px}.prospect-info a{color:#f2c45a}.prospect-list-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:28px 0 12px}.prospect-list-heading h3{font-size:19px!important}.prospect-search{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #66708f;border-radius:8px}.prospect-search input{min-width:0;border:0;background:transparent;color:#fff;outline:0}.prospect-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}.prospect-filters button{border:1px solid #c9982a66;border-radius:20px;padding:7px 12px;background:#071633;color:#eef1fa}.prospect-filters button.selected{background:#e3b649;color:#07122b}.prospect-card{border:1px solid #c9982a66;border-radius:10px;margin:10px 0;background:#071633;overflow:hidden}.prospect-card summary{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px;cursor:pointer;list-style:none}.prospect-card summary::-webkit-details-marker{display:none}.prospect-card summary b{display:block;color:#f2c45a}.prospect-card summary small{display:block;color:#cbd4e8;margin-top:5px}.prospect-grade{padding:6px 10px;border-radius:20px;background:#e3b649;color:#07122b;font-size:12px;font-weight:800;white-space:nowrap}.prospect-details{padding:0 15px 15px}.prospect-details h4{color:#f2c45a;margin:20px 0 8px}.prospect-approval{display:flex;gap:8px;align-items:flex-start;color:#f2d99a;font-size:12px;padding:12px;background:#15264a;border-radius:8px}.prospect-error{color:#ffb6a8!important}.prospecting-panel .field input,.prospecting-panel .field textarea{background:#050c24;color:#fff;border-color:#66708f}@media(max-width:650px){.prospecting-panel .prospect-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.prospect-list-heading{align-items:stretch;flex-direction:column}.prospect-search input{width:100%}.prospect-info{grid-template-columns:1fr;gap:4px}.prospect-card summary{align-items:flex-start}.prospect-grade{font-size:10px}}`}</style>
     <div className="panel prospecting-panel">
       <div className="panel-heading">
         <div>
@@ -135,5 +137,6 @@ export default function ProspectionIA({ supabase, toast }) {
           </div>
         </details>)}
     </div>
+    </>
   );
 }
