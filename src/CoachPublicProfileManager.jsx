@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 
 export default function CoachPublicProfileManager({ supabase, workspace, user }) {
   const [profile,setProfile]=useState(null);
-  const [form,setForm]=useState({display_name:"",headline:"",bio:"",avatar_url:"",specialties:"",public_consent:false});
+  const [form,setForm]=useState({display_name:"",headline:"",bio:"",avatar_url:"",contact_url:"",specialties:"",public_consent:false});
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
 
   useEffect(()=>{load();},[workspace?.id,user?.id]);
@@ -14,7 +14,7 @@ export default function CoachPublicProfileManager({ supabase, workspace, user })
     setProfile(data);
     setForm({
       display_name:data?.display_name||user.user_metadata?.full_name||user.email?.split("@")[0]||"",
-      headline:data?.headline||"",bio:data?.bio||"",avatar_url:data?.avatar_url||"",
+      headline:data?.headline||"",bio:data?.bio||"",avatar_url:data?.avatar_url||"",contact_url:data?.contact_url||"",
       specialties:(data?.specialties||[]).join(", "),public_consent:!!data?.public_consent
     });
     setLoading(false);
@@ -24,7 +24,7 @@ export default function CoachPublicProfileManager({ supabase, workspace, user })
     const payload={
       workspace_id:workspace.id,user_id:user.id,display_name:form.display_name.trim(),
       headline:form.headline.trim()||null,bio:form.bio.trim()||null,
-      avatar_url:form.avatar_url.trim()||null,
+      avatar_url:form.avatar_url.trim()||null,contact_url:form.contact_url.trim()||null,
       specialties:form.specialties.split(",").map(x=>x.trim()).filter(Boolean).slice(0,12),
       public_consent:form.public_consent,
       submitted_at:form.public_consent?(profile?.submitted_at||new Date().toISOString()):null
@@ -46,6 +46,7 @@ export default function CoachPublicProfileManager({ supabase, workspace, user })
         <label style={label}>Spécialité / titre<input maxLength={160} value={form.headline} onChange={e=>setForm({...form,headline:e.target.value})} placeholder="Ex. : Coach en vente et e-commerce" style={input}/></label>
         <label style={label}>Présentation<textarea rows={5} maxLength={1800} value={form.bio} onChange={e=>setForm({...form,bio:e.target.value})} placeholder="Présentez votre expérience, votre méthode et ce que vous enseignez…" style={input}/></label>
         <label style={label}>Lien HTTPS de votre photo<input type="url" value={form.avatar_url} onChange={e=>setForm({...form,avatar_url:e.target.value})} placeholder="https://…" style={input}/></label>
+        <label style={label}>Lien de contact public (WhatsApp, site ou formulaire HTTPS)<input type="url" value={form.contact_url} onChange={e=>setForm({...form,contact_url:e.target.value})} placeholder="https://wa.me/…" style={input}/></label>
         <label style={label}>Compétences (séparées par des virgules)<input value={form.specialties} onChange={e=>setForm({...form,specialties:e.target.value})} placeholder="Vente, entrepreneuriat, marketing…" style={input}/></label>
         <label style={{display:"flex",gap:10,alignItems:"flex-start",fontSize:13,lineHeight:1.5}}>
           <input type="checkbox" checked={form.public_consent} onChange={e=>setForm({...form,public_consent:e.target.checked})}/>
