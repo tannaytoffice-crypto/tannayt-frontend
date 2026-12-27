@@ -346,8 +346,9 @@ function AppReviews({supabase,user,onLogin}) {
     ]);
     if(!publicRows.error)setReviews(publicRows.data||[]);
     if(!ownRow.error&&ownRow.data){setMine(ownRow.data);setRating(ownRow.data.rating);setComment(ownRow.data.comment||"");}
-    else if(!user){setMine(null);setRating(5);setComment("");}
+    else {setMine(null);setRating(5);setComment("");}
     setLoading(false);
+    return ownRow.data||null;
   }
   useEffect(()=>{load();},[supabase,user?.id]);
   async function submit(e) {
@@ -359,8 +360,8 @@ function AppReviews({supabase,user,onLogin}) {
     const {error}=await supabase.from("app_reviews").upsert(payload,{onConflict:"user_id"});
     setSaving(false);
     if(error){setMessage("Avis non enregistré : "+error.message);return;}
-    setMessage("Merci ! Votre avis a été envoyé et sera visible après vérification.");
-    await load();
+    const saved=await load();
+    setMessage(saved?.status==="published"?"Merci ! Votre avis est publié automatiquement.":"Merci ! Votre avis est en attente de vérification.");
   }
   const average=reviews.length?reviews.reduce((sum,r)=>sum+r.rating,0)/reviews.length:0;
   return <section className="section" id="avis-tannayt">
