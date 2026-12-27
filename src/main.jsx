@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import "./registerPWA.js";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
 import {
