@@ -258,7 +258,7 @@ function App() {
       supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
       supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8),
       supabase.from("coach_store_orders").select("id,buyer_name,total_amount,currency,status,created_at,coach_stores(store_name),coach_store_order_items(product_title,quantity,line_total)").eq("buyer_user_id", user.id).order("created_at", { ascending: false }).limit(50),
-      supabase.from("trainer_enrollment_requests").select("id,course_id,student_user_id,student_name,student_email,student_phone,status,created_at,responded_at,coach_note,payment_method,payment_reference,payment_note,payment_instructions,payment_submitted_at,trainer_courses(title,price,currency,payment_methods)").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(50)
+      supabase.from("trainer_enrollment_requests").select("id,course_id,student_user_id,student_name,student_email,student_phone,status,created_at,responded_at,coach_note,payment_method,payment_reference,payment_note,payment_submitted_at,trainer_courses(title,price,currency,payment_methods)").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(50)
     ]);
     if (!r.error) setRequests(r.data || []);
     if (!pr.error) setProjects(pr.data || []);
