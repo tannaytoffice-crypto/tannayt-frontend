@@ -258,7 +258,7 @@ function App() {
       supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
       supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8),
       supabase.from("coach_store_orders").select("id,buyer_name,total_amount,currency,status,created_at,coach_stores(store_name),coach_store_order_items(product_title,quantity,line_total)").eq("buyer_user_id", user.id).order("created_at", { ascending: false }).limit(50),
-      supabase.from("trainer_enrollment_requests").select("id,course_id,student_user_id,student_name,student_email,student_phone,status,created_at,responded_at,coach_note,trainer_courses(title,price,currency)").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(50)
+      supabase.from("trainer_enrollment_requests").select("id,course_id,student_user_id,student_name,student_email,student_phone,status,created_at,responded_at,coach_note,payment_method,payment_reference,payment_note,payment_instructions,payment_submitted_at,trainer_courses(title,price,currency,payment_methods)").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(50)
     ]);
     if (!r.error) setRequests(r.data || []);
     if (!pr.error) setProjects(pr.data || []);
@@ -312,7 +312,7 @@ function App() {
       {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>{setAuthReturnPage("formations");setAuthOpen(true);}} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
             {page==="coach" && session && profile?.role==="trainer" && <CoachWorkspace supabase={supabase} user={session.user} onBack={()=>setPage("home")}/>}
-      {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} courseLessons={courseLessons} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
+      {page==="account" && session && <ClientArea supabase={supabase} requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} courseLessons={courseLessons} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="pdg" && <><PdgPresentation supabase={supabase} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/><PdgSpace isPdg={!!session&&isPdg}/></>}
       {page==="admin" && session && isPdg && <AdminArea services={services} formations={formations} requests={requests} projects={projects} onRefresh={async()=>{await loadPublic();await loadPrivate(session.user)}} toast={toast} user={session.user}/>}
@@ -582,8 +582,22 @@ function RequestModal({services,close,selected,user,onLogin,toast}) {
   </Modal>;
 }
 
-function ClientArea({requests,courseRequests,courseLessons,projects,notifications,orders,user,onRefresh,onRequest}) {
+function ClientArea({supabase,requests,courseRequests,courseLessons,projects,notifications,orders,user,onRefresh,onRequest}) {
   const [updates,setUpdates]=useState({});
+  const [paymentForms,setPaymentForms]=useState({});
+  const [paymentBusy,setPaymentBusy]=useState("");
+  const [paymentError,setPaymentError]=useState("");
+  const [paymentNotice,setPaymentNotice]=useState("");
+  async function submitCoursePayment(request){
+    const values=paymentForms[request.id]||{};
+    if(!values.payment_method||!values.payment_reference?.trim()){setPaymentError("Indiquez le moyen utilisé et la référence ou le détail du paiement.");return;}
+    setPaymentBusy(request.id);setPaymentError("");setPaymentNotice("");
+    const {error}=await supabase.from("trainer_enrollment_requests").update({status:"payment_submitted",payment_method:values.payment_method,payment_reference:values.payment_reference.trim(),payment_note:values.payment_note?.trim()||null,payment_submitted_at:new Date().toISOString()}).eq("id",request.id).eq("student_user_id",user.id).eq("status","awaiting_payment");
+    setPaymentBusy("");
+    if(error){setPaymentError("Envoi impossible : "+error.message);return;}
+    setPaymentNotice("Votre paiement a été signalé. Le Coach doit maintenant vérifier la réception.");
+    await onRefresh();
+  }
   async function loadUpdates(id) { const {data}=await supabase.from("client_project_updates").select("*").eq("project_id",id).order("created_at",{ascending:false}); setUpdates(p=>({...p,[id]:data||[]})); }
   async function markRead(id) { const {error}=await supabase.from("notifications").update({is_read:true}).eq("id",id); if(!error)await onRefresh(); }
   return <section className="section dashboard"><div className="eyebrow">ESPACE CLIENT</div><h1 className="page-title">Bonjour, bienvenue.</h1><p className="page-subtitle">{user.email} · Retrouvez ici vos échanges avec TANNAYT.</p>
