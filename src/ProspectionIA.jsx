@@ -8,7 +8,7 @@ function Info({ label, children }) {
   return <div className="prospect-info"><b>{label}</b><span>{children}</span></div>;
 }
 
-export default function ProspectionIA({ supabase, toast }) {
+export default function ProspectionIA({ supabase, toast, workspace = null, audience = "pdg" }) {
   const [sector, setSector] = useState("Petites entreprises, commerces, startups et indépendants");
   const [city, setCity] = useState("Conakry, Guinée");
   const [maxResults, setMaxResults] = useState("5");
@@ -21,15 +21,17 @@ export default function ProspectionIA({ supabase, toast }) {
   const [reviewingId, setReviewingId] = useState(null);
 
   async function loadLeads() {
-    const { data, error } = await supabase.from("prospecting_leads").select("*")
+    let query = supabase.from("prospecting_leads").select("*")
       .order("created_at", { ascending: false }).limit(100);
+    query = workspace?.id ? query.eq("workspace_id", workspace.id) : query.is("workspace_id", null);
+    const { data, error } = await query;
     if (error) { setError(error.message); setLoadingLeads(false); return; }
     setError("");
     setLeads(data || []);
     setLoadingLeads(false);
   }
 
-  useEffect(() => { loadLeads(); }, []);
+  useEffect(() => { loadLeads(); }, [workspace?.id]);
 
   async function reviewLead(lead, decision) {
     if (reviewingId) return;
@@ -37,10 +39,12 @@ export default function ProspectionIA({ supabase, toast }) {
     setError("");
     try {
       const reviewedAt = new Date().toISOString();
-      const { error } = await supabase.from("prospecting_leads").update({
+      let updateQuery = supabase.from("prospecting_leads").update({
         approval_status: decision,
         reviewed_at: reviewedAt
       }).eq("id", lead.id);
+      updateQuery = workspace?.id ? updateQuery.eq("workspace_id", workspace.id) : updateQuery.is("workspace_id", null);
+      const { error } = await updateQuery;
       if (error) throw error;
       setLeads((current) => current.map((item) => item.id === lead.id
         ? { ...item, approval_status: decision, reviewed_at: reviewedAt } : item));
@@ -59,7 +63,7 @@ export default function ProspectionIA({ supabase, toast }) {
     setError("");
     try {
       const { data, error } = await supabase.functions.invoke("prospecting-search", {
-        body: { sector, city, max_results: count }
+        body: { sector, city, max_results: count, workspace_id: workspace?.id || null }
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -93,9 +97,9 @@ export default function ProspectionIA({ supabase, toast }) {
     <div className="panel prospecting-panel">
       <div className="panel-heading">
         <div>
-          <h2>Prospection IA — Console PDG</h2>
+          <h2>{audience === "coach" ? "Prospection IA — Mon activité" : "Prospection IA — Console PDG"}</h2>
           <p className="muted">Recherche de petites structures, commerces, startups et indépendants.
-            Les informations publiques doivent être vérifiées avant toute prise de contact.</p>
+            Recherchez des structures adaptées à vos offres. Chaque dossier reste privé à cet espace et doit être validé avant tout contact.</p>
         </div>
         <button type="button" className="small-action" onClick={loadLeads} disabled={loading || loadingLeads}>
           <RefreshCw size={15} /> Actualiser
@@ -154,7 +158,7 @@ export default function ProspectionIA({ supabase, toast }) {
             <h4>Brouillon à valider par le PDG</h4>
             <Info label="Objet du message">{lead.draft_subject}</Info>
             <Info label="Message préparé">{lead.draft_message}</Info>
-            <p className="prospect-review-status">Décision PDG : {lead.approval_status === "approved" ? "Brouillon validé" : lead.approval_status === "rejected" ? "Brouillon refusé" : "En attente de validation"}</p>
+            <p className="prospect-review-status">Décision {audience === "coach" ? "Coach" : "PDG"} : {lead.approval_status === "approved" ? "Brouillon validé" : lead.approval_status === "rejected" ? "Brouillon refusé" : "En attente de validation"}</p>
             <div className="prospect-review-actions">
               {lead.approval_status !== "approved" && <button type="button" disabled={reviewingId === lead.id}
                 onClick={() => reviewLead(lead, "approved")}><Check size={15}/>{reviewingId === lead.id ? "Enregistrement…" : "Valider le brouillon"}</button>}
@@ -164,7 +168,7 @@ export default function ProspectionIA({ supabase, toast }) {
               {lead.approval_status === "approved" && !lead.contact_email && lead.contact_phone && <a href={`https://wa.me/${String(lead.contact_phone).replace(/[^0-9]/g, "")}?text=${encodeURIComponent(lead.draft_message || "")}`} target="_blank" rel="noreferrer"><MessageCircle size={15}/>Préparer WhatsApp</a>}
             </div>
             <p className="prospect-approval"><ShieldCheck size={15} />
-              La validation autorise la préparation du contact. L'e-mail ou WhatsApp s'ouvre ensuite pour relecture et envoi manuel. TANNAYT n'envoie rien en arrière-plan.</p>
+              La validation autorise uniquement l'ouverture d'un brouillon. Relisez-le et choisissez vous-même de l'envoyer. TANNAYT n'envoie rien en arrière-plan.</p>
           </div>
         </details>)}
     </div>
