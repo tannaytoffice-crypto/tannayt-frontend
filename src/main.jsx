@@ -605,7 +605,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
   const [tab,setTab]=useState("overview");
   const [newItem,setNewItem]=useState(false);
   const [kind,setKind]=useState("service");
-  const [form,setForm]=useState({title:"",description:"",category:"",price:"",status:"draft",image_url:""});
+  const [form,setForm]=useState({title:"",description:"",category:"",price:"",promotional_price:"",status:"draft",image_url:""});
   const [saving,setSaving]=useState(false);
   const [counts,setCounts]=useState({trainers:0,clients:0});
   useEffect(()=>{supabase.rpc("get_pdg_user_counts").then(({data,error})=>{if(!error&&data)setCounts(data);});},[]);
@@ -616,17 +616,17 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
     const table=kind==="service"?"services":"formations";
     const payload={title:form.title,description:form.description,status:form.status};
     if(kind==="service") Object.assign(payload,{category:form.category||null,price:form.price===""?null:Number(form.price),image_url:form.image_url||null});
-    else Object.assign(payload,{price:form.price===""?null:Number(form.price)});
+    else Object.assign(payload,{category:form.category||null,price:form.price===""?null:Number(form.price),promotional_price:form.promotional_price===""?null:Number(form.promotional_price)});
     const {error}=await supabase.from(table).insert(payload);
     setSaving(false); if(error) return toast(error.message);
-    setNewItem(false);setForm({title:"",description:"",category:"",price:"",status:"draft",image_url:""});await onRefresh();toast("Élément créé.");
+    setNewItem(false);setForm({title:"",description:"",category:"",price:"",promotional_price:"",status:"draft",image_url:""});await onRefresh();toast("Élément créé.");
   }
   async function setStatus(table,id,status) { const {error}=await supabase.from(table).update({status}).eq("id",id); if(error)toast(error.message);else{await onRefresh();toast("Statut mis à jour.");} }
   return <section className="section dashboard"><div className="eyebrow">DIRECTION GÉNÉRALE</div><h1 className="page-title">Console PDG</h1><p className="page-subtitle">Pilotage des offres et suivi des activités enregistrées dans TANNAYT.</p>
     <div className="admin-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?"selected":""} onClick={()=>setTab(id)}>{label}</button>)}</div>
     {tab==="overview"&&<><div className="stats-grid"><Stat label="Services" value={services.length}/><Stat label="Formations" value={formations.length}/><Stat label="Demandes clients" value={requests.length}/><Stat label="Projets" value={projects.length}/><Stat label="Coachs inscrits" value={counts.trainers||0}/><Stat label="Clients inscrits" value={counts.clients||0}/></div><div className="panel"><h2>Activité réelle</h2><p className="muted">Les indicateurs ci-dessus proviennent des enregistrements chargés depuis Supabase. Aucune activité fictive n’est ajoutée.</p><button className="solid-btn" onClick={()=>setTab("requests")}>Consulter les demandes <ArrowRight size={17}/></button></div></>}
     {(tab==="services"||tab==="formations")&&<div className="panel"><div className="panel-heading"><h2>{tab==="services"?"Catalogue des services":"Catalogue des formations"}</h2><button className="small-action" onClick={()=>{setKind(tab==="services"?"service":"formation");setNewItem(true)}}><Plus size={16}/> Ajouter</button></div>
-      {(tab==="services"?services:formations).map(x=><div className="data-row" key={x.id}><div><b>{x.title}</b><small>{money(x.promotional_price??x.price)} · {x.category||"—"}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(x.status)}</span><select aria-label="Statut" value={x.status||"draft"} onChange={e=>setStatus(tab==="services"?"services":"formations",x.id,e.target.value)}><option value="draft">Brouillon</option><option value="published">Publié</option><option value="active">Actif</option></select></div></div>)}
+      {(tab==="services"?services:formations).map(x=><AdminOfferRow key={x.id} item={x} table={tab==="services"?"services":"formations"} onRefresh={onRefresh} toast={toast} setStatus={setStatus}/>) }
       {!((tab==="services"?services:formations).length)&&<p className="muted">Aucun élément pour le moment.</p>}
     </div>}
     {tab==="requests"&&<div className="panel"><h2>Demandes clients</h2>{requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{r.details}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(r.status)}</span><select value={r.status} onChange={async e=>{const {error}=await supabase.from("client_requests").update({status:e.target.value}).eq("id",r.id);if(error)toast(error.message);else{await onRefresh();toast("Demande mise à jour.");}}}><option value="new">Nouveau</option><option value="pending">En attente</option><option value="accepted">Accepté</option><option value="rejected">Refusé</option><option value="completed">Terminé</option></select></div></div>)}{!requests.length&&<p className="muted">Aucune demande enregistrée.</p>}</div>}
@@ -636,8 +636,29 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
     {tab==="crm"&&<CrmManager supabase={supabase} user={user} toast={toast}/>}
     {tab==="lia"&&<LiaPersonalAdmin supabase={supabase} user={user} toast={toast}/>}
     {tab==="coachs"&&<CoachProfileReview supabase={supabase} user={user} toast={toast}/>}
-    {newItem&&<Modal close={()=>setNewItem(false)}><div className="modal-kicker">ADMINISTRATION</div><h2>Ajouter {kind==="service"?"un service":"une formation"}</h2><form className="form-stack" onSubmit={saveItem}><Field label="Titre" value={form.title} onChange={v=>setForm({...form,title:v})} required/><label className="field"><span>Description</span><textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>{kind==="service"&&<Field label="Catégorie" value={form.category} onChange={v=>setForm({...form,category:v})}/>}<Field label="Prix (GNF)" value={form.price} onChange={v=>setForm({...form,price:v})} type="number"/>{kind==="service"&&<Field label="URL de l’image" value={form.image_url} onChange={v=>setForm({...form,image_url:v})}/>}<label className="field"><span>Statut</span><select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><button className="solid-btn full" disabled={saving}>{saving?"Enregistrement…":"Enregistrer"} <Check size={17}/></button></form></Modal>}
+    {newItem&&<Modal close={()=>setNewItem(false)}><div className="modal-kicker">ADMINISTRATION</div><h2>Ajouter {kind==="service"?"un service":"une formation"}</h2><form className="form-stack" onSubmit={saveItem}><Field label="Titre" value={form.title} onChange={v=>setForm({...form,title:v})} required/><label className="field"><span>Description</span><textarea rows="3" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><Field label="Catégorie" value={form.category} onChange={v=>setForm({...form,category:v})}/><Field label="Prix normal (GNF)" value={form.price} onChange={v=>setForm({...form,price:v})} type="number"/>{kind==="formation"&&<Field label="Prix promotionnel (GNF, facultatif)" value={form.promotional_price} onChange={v=>setForm({...form,promotional_price:v})} type="number"/>}{kind==="service"&&<Field label="URL de l’image" value={form.image_url} onChange={v=>setForm({...form,image_url:v})}/>}<label className="field"><span>Statut</span><select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><button className="solid-btn full" disabled={saving}>{saving?"Enregistrement…":"Enregistrer"} <Check size={17}/></button></form></Modal>}
   </section>;
+}
+
+function AdminOfferRow({item,table,onRefresh,toast,setStatus}) {
+  const [price,setPrice]=useState(item.price==null?"":String(item.price));
+  const [promo,setPromo]=useState(item.promotional_price==null?"":String(item.promotional_price));
+  const [saving,setSaving]=useState(false);
+  useEffect(()=>{setPrice(item.price==null?"":String(item.price));setPromo(item.promotional_price==null?"":String(item.promotional_price));},[item.price,item.promotional_price]);
+  async function savePrices(){
+    const p=price.trim()===""?null:Number(price), d=promo.trim()===""?null:Number(promo);
+    if((p!==null&&(!Number.isFinite(p)||p<0))||(d!==null&&(!Number.isFinite(d)||d<0)))return toast("Saisissez des montants valides.");
+    if(d!==null&&p===null)return toast("Saisissez d’abord le prix normal.");
+    if(d!==null&&p!==null&&d>=p)return toast("Le prix promo doit être inférieur au prix normal.");
+    setSaving(true);
+    const {error}=await supabase.from(table).update({price:p,promotional_price:d}).eq("id",item.id);
+    setSaving(false);
+    if(error)return toast("Prix non enregistrés : "+error.message);
+    await onRefresh();toast("Prix enregistrés.");
+  }
+  return <div className="data-row" style={{display:"block"}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><b>{item.title}</b><small>{item.category||"—"} · {item.promotional_price!=null?"Promo : "+money(item.promotional_price):item.price!=null?"Prix : "+money(item.price):"Prix à définir"}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(item.status)}</span><select aria-label="Statut" value={item.status||"draft"} onChange={e=>setStatus(table,item.id,e.target.value)}><option value="draft">Brouillon</option><option value="published">Publié</option><option value="active">Actif</option></select></div></div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:9,marginTop:12,alignItems:"end"}}><label className="field"><span>Prix normal (GNF)</span><input type="number" min="0" value={price} onChange={e=>setPrice(e.target.value)} placeholder="Ex. 150000"/></label><label className="field"><span>Prix promo (GNF)</span><input type="number" min="0" value={promo} onChange={e=>setPromo(e.target.value)} placeholder="Facultatif"/></label><button className="small-action" disabled={saving} onClick={savePrices}>{saving?"Enregistrement…":"Enregistrer les prix"}</button></div>
+  </div>;
 }
 
 function Stat({label,value}) { return <div className="stat-card"><span>{label}</span><b>{value}</b></div>; }
