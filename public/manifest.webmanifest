@@ -7,7 +7,10 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
   "background_color": "#fbfaf7",
   "theme_color": "#10243f",
@@ -16,7 +19,24 @@
       "src": "/tannayt-icon-v2.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "categories": [
+    "business",
+    "education",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Formations",
+      "short_name": "Formations",
+      "url": "/?page=formations"
+    },
+    {
+      "name": "Services",
+      "short_name": "Services",
+      "url": "/?page=services"
     }
   ]
 }
