@@ -32,8 +32,9 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).then((response) => response).catch(async () => {
+        const appShell = await caches.match("/");
         const offline = await caches.match("/offline.html");
-        return offline || (await caches.match("/")) || Response.error();
+        return appShell || offline || Response.error();
       })
     );
     return;
