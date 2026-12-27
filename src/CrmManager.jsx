@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
-const TABS = [["contacts","Contacts"],["campaigns","Campagnes"],["activities","Historique"],["automation","Automatisations"],["queue","Messages programmés"]];
+const TABS = [["contacts","Contacts"],["campaigns","Campagnes"],["activities","Historique"],["automation","Automatisations"],["templates","Modèles"],["queue","Messages programmés"]];
 const blankContact = { full_name:"", email:"", phone:"", status:"new", source:"", notes:"", preferred_channel:"email", marketing_consent:false, followup_enabled:false, next_followup_at:"" };
 const blankCampaign = { name:"", message:"", channel:"email", scheduled_at:"" };
 const panel = { background:"#0c1a44", border:"1px solid rgba(226,182,73,.4)", borderRadius:14, padding:16, marginBottom:14, color:"#eef1fa" };
@@ -177,6 +177,19 @@ export default function CrmManager({ supabase, user, toast }) {
       <button disabled={busy} style={button}>Enregistrer l'interaction</button>
     </form><h3>Historique récent</h3>{activities.map(a=><div key={a.id} style={{padding:10,borderBottom:"1px solid #33436b"}}><b>{contacts.find(c=>c.id===a.contact_id)?.full_name||"Contact"}</b><div style={muted}>{a.channel} · {a.direction} · {new Date(a.created_at).toLocaleString("fr-FR")}</div><p>{a.message}</p></div>)}</div>}
     {tab==="automation"&&<div style={panel}><h3>Règles de relance</h3><p style={muted}>Les règles peuvent être préparées, mais le moteur général reste à l'arrêt tant que les tests et le déclenchement planifié ne sont pas validés.</p>{rules.map(r=><div key={r.id} style={{padding:12,borderBottom:"1px solid #33436b"}}><b>{r.name}</b><div style={muted}>Étape : {r.trigger_status} · Délai : {r.delay_hours} h · Maximum : {r.max_attempts} · Consentement obligatoire : {r.consent_required?"oui":"non"}</div><label style={{display:"flex",gap:8,alignItems:"center",marginTop:8}}><input type="checkbox" checked={r.is_active} onChange={()=>toggleRule(r)}/> Règle active (préparation seulement)</label></div>)}</div>}
+    {tab==="templates"&&<div style={panel}><div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><h3>Modèles de messages</h3><button style={button} onClick={()=>setShowTemplate(!showTemplate)}>+ Nouveau modèle</button></div>
+      {showTemplate&&<form onSubmit={saveTemplate} style={{padding:12,border:"1px solid #66708f",borderRadius:10}}>
+        {field("Nom du modèle",<input required style={input} value={templateForm.name} onChange={e=>setTemplateForm({...templateForm,name:e.target.value})}/>)}
+        {field("Type",<select style={input} value={templateForm.message_type} onChange={e=>setTemplateForm({...templateForm,message_type:e.target.value})}><option value="followup">Relance</option><option value="welcome">Bienvenue</option><option value="campaign">Campagne</option><option value="reminder">Rappel</option></select>)}
+        {field("Canal",<select style={input} value={templateForm.channel} onChange={e=>setTemplateForm({...templateForm,channel:e.target.value})}><option value="email">E-mail</option><option value="whatsapp">WhatsApp</option><option value="both">Les deux</option></select>)}
+        {field("Objet (e-mail)",<input style={input} value={templateForm.subject} onChange={e=>setTemplateForm({...templateForm,subject:e.target.value})}/>)}
+        {field("Contenu",<textarea required rows="6" style={input} value={templateForm.message} onChange={e=>setTemplateForm({...templateForm,message:e.target.value})}/>)}
+        <small style={muted}>Variables disponibles : {"{{prenom}}"}, {"{{nom}}"}.</small>
+        <div style={{display:"flex",gap:8,marginTop:12}}><button disabled={busy} style={button}>Enregistrer</button><button type="button" style={{...button,background:"transparent",color:"#fff",border:"1px solid #66708f"}} onClick={()=>setShowTemplate(false)}>Annuler</button></div>
+      </form>}
+      {templates.map(t=><div key={t.id} style={{padding:12,borderBottom:"1px solid #33436b"}}><b>{t.name}</b><div style={muted}>{t.message_type} · {t.channel} · {t.is_active?"Actif":"Inactif"}</div><p>{t.message}</p><button style={{...button,background:"#7d2934",color:"#fff"}} onClick={async()=>{const {error:e}=await supabase.from("crm_message_templates").delete().eq("id",t.id).eq("workspace_id",workspace.id);if(e)setError(e.message);else{setNotice("Modèle supprimé.");await refresh();}}}>Supprimer</button></div>)}
+      {!templates.length&&<p style={muted}>Aucun modèle créé dans cet espace.</p>}
+    </div>}
     {tab==="queue"&&<div style={panel}><h3>File d'attente</h3><p style={muted}>Les messages préparés sont visibles ici. Le worker actuellement installé ne réalise que des simulations.</p>{queue.map(q=><div key={q.id} style={{padding:11,borderBottom:"1px solid #33436b"}}><b>{q.recipient}</b><div style={muted}>{q.channel} · {q.status} · {new Date(q.scheduled_at).toLocaleString("fr-FR")}</div><p>{q.message}</p>{q.status==="pending"&&<button style={{...button,background:"#7d2934",color:"#fff"}} onClick={()=>cancelQueued(q)}>Annuler</button>}</div>)}</div>}
     <div style={panel}><b>Statut opérationnel honnête</b><p style={muted}>Base CRM et gestion manuelle disponibles. L'envoi réel reste désactivé : aucun fournisseur e-mail/WhatsApp ni ordonnanceur validé n'est actuellement confirmé. Le traitement en simulation est séparé de l'envoi réel.</p><button style={{...button,background:"transparent",color:"#f2c45a",border:"1px solid #e3b649"}} onClick={refresh}>Actualiser les données</button></div>
   </div>;
