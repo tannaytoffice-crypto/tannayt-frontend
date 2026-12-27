@@ -1,5 +1,5 @@
-const CACHE_NAME = "tannayt-shell-v2";
-const APP_SHELL = ["/"];
+const CACHE_NAME = "tannayt-shell-v3";
+const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/tannayt-icon-v2.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,26 +23,24 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
-
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || request.headers.has("authorization")) return;
 
-  // Never cache API, authentication, or user-specific application data.
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
-  if (request.headers.has("authorization")) return;
+  // Les réponses Supabase, l'authentification et les données privées ne sont jamais mises en cache.
+  if (/^\/(auth|rest|storage|functions|realtime|api)(\/|$)/.test(url.pathname)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
-        .then((response) => response)
-        .catch(async () => (await caches.match("/")) || Response.error())
+      fetch(request).then((response) => response).catch(async () => {
+        const offline = await caches.match("/offline.html");
+        return offline || (await caches.match("/")) || Response.error();
+      })
     );
     return;
   }
 
-  // Cache only versioned/static frontend assets, never arbitrary HTML or data.
+  // Les fichiers générés par Vite sont versionnés : cache prioritaire, réseau en secours.
   if (!["script", "style", "image", "font"].includes(request.destination)) return;
-
   event.respondWith(
     caches.match(request).then(async (cached) => {
       if (cached) return cached;
@@ -50,11 +48,11 @@ self.addEventListener("fetch", (event) => {
         const response = await fetch(request);
         if (response.ok && response.type === "basic") {
           const cache = await caches.open(CACHE_NAME);
-          cache.put(request, response.clone());
+          await cache.put(request, response.clone());
         }
         return response;
       } catch {
-        return cached || Response.error();
+        return Response.error();
       }
     })
   );
