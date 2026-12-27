@@ -10,7 +10,7 @@ function Info({ label, children }) {
 
 export default function ProspectionIA({ supabase, toast, workspace = null, audience = "pdg" }) {
   const [sector, setSector] = useState("Petites entreprises, commerces, startups et indépendants");
-  const [city, setCity] = useState("Conakry, Guinée");
+  const [city, setCity] = useState("Monde entier");
   const [maxResults, setMaxResults] = useState("5");
   const [loading, setLoading] = useState(false);
   const [leads, setLeads] = useState([]);
@@ -99,7 +99,7 @@ export default function ProspectionIA({ supabase, toast, workspace = null, audie
         <div>
           <h2>{audience === "coach" ? "Prospection IA — Mon activité" : "Prospection IA — Console PDG"}</h2>
           <p className="muted">Recherche de petites structures, commerces, startups et indépendants.
-            Recherchez des structures adaptées à vos offres. Chaque dossier reste privé à cet espace et doit être validé avant tout contact.</p>
+            Recherchez des petites entreprises et indépendants partout dans le monde, notamment ceux susceptibles de bénéficier d’automatisations. Chaque dossier reste privé à cet espace et doit être validé avant tout contact.</p>
         </div>
         <button type="button" className="small-action" onClick={loadLeads} disabled={loading || loadingLeads}>
           <RefreshCw size={15} /> Actualiser
@@ -114,7 +114,7 @@ export default function ProspectionIA({ supabase, toast, workspace = null, audie
       <form className="form-stack" onSubmit={launch}>
         <label className="field"><span>Activités à rechercher</span>
           <textarea rows="3" value={sector} onChange={(e) => setSector(e.target.value)} required /></label>
-        <label className="field"><span>Ville / zone</span>
+        <label className="field"><span>Pays, ville ou zone (par défaut : monde entier)</span>
           <input value={city} onChange={(e) => setCity(e.target.value)} required /></label>
         <label className="field"><span>Nombre de résultats (1 à 10)</span>
           <input type="number" min="1" max="10" value={maxResults} onChange={(e) => setMaxResults(e.target.value)} required /></label>
