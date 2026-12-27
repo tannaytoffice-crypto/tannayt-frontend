@@ -120,7 +120,11 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
         reference:request.payment_reference||null,status:"paid",paid_at:new Date().toISOString(),
         notes:request.payment_note||"Paiement vérifié manuellement par le Coach."
       });
-      if(payError)throw new Error("Inscription créée, mais l'historique du paiement n'a pas été enregistré : "+payError.message);
+      if(payError){
+        await supabase.from("trainer_enrollments").delete().eq("id",enrollment.id).eq("workspace_id",workspace.id);
+        await supabase.from("crm_contacts").delete().eq("id",contact.id).eq("workspace_id",workspace.id);
+        throw new Error("L'historique du paiement n'a pas été enregistré : "+payError.message);
+      }
     }
   }
   async function reviewEnrollmentRequest(request, decision){
@@ -133,17 +137,17 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
           const {data:settings,error:settingsError}=await supabase.from("trainer_course_payment_settings").select("instructions").eq("workspace_id",workspace.id).eq("course_id",request.course_id).maybeSingle();
           if(settingsError)throw new Error(settingsError.message);
           if(!settings?.instructions?.trim())throw new Error("Ajoutez les instructions de paiement dans les paramètres de cette formation avant d'accepter la demande.");
-          const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"awaiting_payment",payment_instructions:settings.instructions,responded_at:new Date().toISOString()}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
+          const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"awaiting_payment"}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
           if(updateError)throw new Error(updateError.message);
           setNotice("Demande acceptée sous réserve du paiement. Le Client voit maintenant vos instructions.");
         }else{
           await createEnrollmentFromRequest(request,false);
-          const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"accepted",responded_at:new Date().toISOString()}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
+          const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"accepted"}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
           if(updateError)throw new Error(updateError.message);
           setNotice("Inscription gratuite acceptée. L'élève a accès aux leçons publiées.");
         }
       }else{
-        const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"rejected",responded_at:new Date().toISOString()}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
+        const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"rejected"}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
         if(updateError)throw new Error(updateError.message);
         setNotice("Demande refusée.");
       }
@@ -155,7 +159,7 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
     setBusy(true);setError("");setNotice("");
     try{
       await createEnrollmentFromRequest(request,true);
-      const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"accepted",payment_confirmed_at:new Date().toISOString(),payment_confirmed_by:user.id,responded_at:new Date().toISOString()}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","payment_submitted");
+      const {error:updateError}=await supabase.from("trainer_enrollment_requests").update({status:"accepted"}).eq("id",request.id).eq("workspace_id",workspace.id).eq("status","payment_submitted");
       if(updateError)throw new Error(updateError.message);
       setNotice("Paiement confirmé. L'élève est inscrit et ses leçons sont maintenant accessibles.");
     }catch(e){setError(e.message||"Impossible de confirmer ce paiement.");}
