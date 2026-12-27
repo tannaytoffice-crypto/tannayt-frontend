@@ -293,10 +293,10 @@ function App() {
     <main>
       {page==="home" && <Home services={services} formations={formations} onNavigate={setPage} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="services" && <Catalog title="Nos services" subtitle="Des solutions concrètes pour structurer, développer et automatiser votre activité." items={services} kind="service" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
-      {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>{setAuthReturnPage("formations");setAuthOpen(true);}} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
+      {page==="formations" && <><Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedFormation(s);if(!session){setAuthReturnPage("formations");setAuthOpen(true);}}}/><CoachCourseCatalog supabase={supabase} session={session} profile={profile} onLogin={()=>{setAuthReturnPage("formations");setAuthOpen(true);}} onRefresh={()=>session?.user&&loadPrivate(session.user)}/></>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
             {page==="coach" && session && profile?.role==="trainer" && <CoachWorkspace supabase={supabase} user={session.user} onBack={()=>setPage("home")}/>}
-      {page==="account" && session && <ClientArea supabase={supabase} requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} courseLessons={courseLessons} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
+      {page==="account" && session && <ClientArea supabase={supabase} requests={requests.filter(r=>r.user_id===session.user.id)} courseRequests={courseRequests} courseLessons={courseLessons} projects={projects} notifications={notifications} orders={orders} formationOrders={formationOrders} formationAccess={formationAccess} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="pdg" && <><PdgPresentation supabase={supabase} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/><PdgSpace isPdg={!!session&&isPdg}/></>}
       {page==="admin" && session && isPdg && <AdminArea services={services} formations={formations} requests={requests} projects={projects} onRefresh={async()=>{await loadPublic();await loadPrivate(session.user)}} toast={toast} user={session.user}/>}
@@ -307,6 +307,7 @@ function App() {
     <footer><div className="footer-brand"><span className="brand-mark">T</span><b>TANNAYT</b></div><p>Agence d’automatisation et de formation, spécialisée en intelligence artificielle et en développement des compétences.</p><div className="footer-bottom"><span>© {new Date().getFullYear()} TANNAYT. Tous droits réservés.</span><span>Guinée · Afrique de l’Ouest</span></div></footer>
 
     {requestOpen && <RequestModal services={services} close={()=>setRequestOpen(false)} selected={selectedService} user={session?.user} onLogin={()=>setAuthOpen(true)} toast={toast}/>}
+    {selectedFormation && session?.user && <FormationPurchaseModal formation={selectedFormation} user={session.user} close={()=>setSelectedFormation(null)} onLogin={()=>setAuthOpen(true)} onRefresh={()=>loadPrivate(session.user)} toast={toast}/>}
     {authOpen && <AuthModal close={()=>setAuthOpen(false)} onDone={async()=>{setAuthOpen(false);if(requestOpen)return;if(authReturnPage){setPage(authReturnPage);setAuthReturnPage(null);return;}const {data:{user}}=await supabase.auth.getUser();if(!user){setPage("account");return;}const {data:currentProfile}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();setPage(currentProfile?.role==="pdg"?"admin":currentProfile?.role==="trainer"?"coach":"account");}} toast={toast}/>}
   </div>;
 }
@@ -566,7 +567,7 @@ function RequestModal({services,close,selected,user,onLogin,toast}) {
   </Modal>;
 }
 
-function ClientArea({supabase,requests,courseRequests,courseLessons,projects,notifications,orders,user,onRefresh,onRequest}) {
+function ClientArea({supabase,requests,courseRequests,courseLessons,projects,notifications,orders,formationOrders,formationAccess,user,onRefresh,onRequest}) {
   const [updates,setUpdates]=useState({});
   const [paymentForms,setPaymentForms]=useState({});
   const [paymentBusy,setPaymentBusy]=useState("");
@@ -585,6 +586,7 @@ function ClientArea({supabase,requests,courseRequests,courseLessons,projects,not
   async function loadUpdates(id) { const {data}=await supabase.from("client_project_updates").select("*").eq("project_id",id).order("created_at",{ascending:false}); setUpdates(p=>({...p,[id]:data||[]})); }
   async function markRead(id) { const {error}=await supabase.from("notifications").update({is_read:true}).eq("id",id); if(!error)await onRefresh(); }
   return <section className="section dashboard"><div className="eyebrow">ESPACE CLIENT</div><h1 className="page-title">Bonjour, bienvenue.</h1><p className="page-subtitle">{user.email} · Retrouvez ici vos échanges avec TANNAYT.</p>
+    <FormationOrdersPanel orders={formationOrders} access={formationAccess}/>
     <div className="stats-grid"><Stat label="Demandes envoyées" value={requests.length}/><Stat label="Projets suivis" value={projects.length}/><Stat label="Notifications non lues" value={notifications.filter(n=>!n.is_read).length}/></div>
     <div className="panel"><div className="panel-heading"><h2>Mes demandes d'inscription aux formations</h2><button className="small-action" onClick={onRefresh}>Actualiser</button></div>
       {paymentError&&<p role="alert" style={{color:"#a33"}}>{paymentError}</p>}{paymentNotice&&<p role="status">{paymentNotice}</p>}
@@ -686,7 +688,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
   const [counts,setCounts]=useState({trainers:0,clients:0});
   useEffect(()=>{supabase.rpc("get_pdg_user_counts").then(({data,error})=>{if(!error&&data)setCounts(data);});},[]);
 
-  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"],["lia","Lia personnelle"],["prospection","Prospection IA"],["coachs","Profils Coachs"]];
+  const tabs=[["overview","Vue générale"],["services","Services"],["formations","Formations"],["payments","Paiements"],["requests","Demandes"],["projects","Projets"],["media","Photos & vidéos"],["crm","CRM"],["lia","Lia personnelle"],["prospection","Prospection IA"],["coachs","Profils Coachs"]];
   async function saveItem(e) {
     e.preventDefault(); setSaving(true);
     const table=kind==="service"?"services":"formations";
@@ -705,6 +707,7 @@ function AdminArea({services,formations,requests,projects,onRefresh,toast,user})
       {(tab==="services"?services:formations).map(x=><AdminOfferRow key={x.id} item={x} table={tab==="services"?"services":"formations"} onRefresh={onRefresh} toast={toast} setStatus={setStatus}/>) }
       {!((tab==="services"?services:formations).length)&&<p className="muted">Aucun élément pour le moment.</p>}
     </div>}
+    {tab==="payments"&&<FormationPaymentsAdmin toast={toast} onRefresh={onRefresh}/>}
     {tab==="requests"&&<div className="panel"><h2>Demandes clients</h2>{requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{r.details}</small></div><div className="row-actions"><span className="status-pill">{statusLabel(r.status)}</span><select value={r.status} onChange={async e=>{const {error}=await supabase.from("client_requests").update({status:e.target.value}).eq("id",r.id);if(error)toast(error.message);else{await onRefresh();toast("Demande mise à jour.");}}}><option value="new">Nouveau</option><option value="pending">En attente</option><option value="accepted">Accepté</option><option value="rejected">Refusé</option><option value="completed">Terminé</option></select></div></div>)}{!requests.length&&<p className="muted">Aucune demande enregistrée.</p>}</div>}
     {tab==="projects"&&<div className="panel"><h2>Projets clients</h2>{projects.map(p=><div className="data-row" key={p.id}><div><b>{p.title}</b><small>{p.details||"Sans détail"}</small></div><span className="status-pill">{statusLabel(p.status)} · {p.progress}%</span></div>)}{!projects.length&&<p className="muted">Aucun projet enregistré.</p>}</div>}
     {tab==="media"&&<Medias toast={toast}/>}
