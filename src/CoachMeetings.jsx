@@ -41,17 +41,37 @@ export default function CoachMeetings({ supabase, workspace }) {
   function makeDraft(){
     if(!transcript.trim()){setError("Ajoutez d'abord une transcription ou des notes de réunion.");return;}
     const source=transcript.trim();
-    setMinutes("PROCÈS-VERBAL — BROUILLON\n\nSéance : "+(sessions.find(s=>s.id===selected)?.title||"À préciser")+
-      "\nDate : "+(sessions.find(s=>s.id===selected)?.starts_at?new Date(sessions.find(s=>s.id===selected).starts_at).toLocaleString("fr-FR"):"À préciser")+
-      "\n\n1. OBJET DE LA RÉUNION\nÀ compléter après vérification.\n\n2. PARTICIPANTS\nÀ confirmer à partir de la transcription.\n\n3. SYNTHÈSE DES ÉCHANGES\n"+source+
-      "\n\n4. DÉCISIONS PRISES\nÀ extraire et valider par le Coach.\n\n5. ACTIONS À SUIVRE\nÀ compléter : action, responsable et échéance.\n\n6. POINTS EN ATTENTE\nÀ compléter.\n\nBrouillon préparé à partir du texte fourni. Les noms, décisions et responsabilités doivent être vérifiés par le Coach.");
-    setError("");setNotice("Brouillon structuré créé. Vérifiez les faits avant validation.");
+    const lines=source.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const extract=(labels)=>{
+      const pattern=new RegExp("^("+labels.join("|")+")\\s*[:：-]\\s*(.+)$","i");
+      return lines.map(line=>line.match(pattern)?.[2]?.trim()).filter(Boolean);
+    };
+    const list=(items,fallback)=>items.length?items.map(x=>"- "+x).join("\n"):fallback;
+    const session=sessions.find(s=>s.id===selected);
+    const participants=extract(["participants","présents","presents","présentes","presentes"]);
+    const objectives=extract(["objet","sujet","objectif"]);
+    const decisions=extract(["décision","décisions","decision","decisions"]);
+    const actions=extract(["action","actions","à faire","a faire","tâche","taches","responsable"]);
+    const pending=extract(["en attente","point en attente","à clarifier","a clarifier","question ouverte"]);
+    setMinutes("PROCÈS-VERBAL — BROUILLON\n\nSéance : "+(session?.title||"À préciser")+
+      "\nDate : "+(session?.starts_at?new Date(session.starts_at).toLocaleString("fr-FR"):"À préciser")+
+      "\nCanal : "+(session?.location||"À préciser")+
+      "\n\n1. OBJET DE LA RÉUNION\n"+list(objectives,"À compléter après vérification.")+
+      "\n\n2. PARTICIPANTS\n"+list(participants,"À confirmer par le Coach.")+
+      "\n\n3. NOTES / TRANSCRIPTION À SYNTHÉTISER\n"+source+
+      "\n\n4. DÉCISIONS REPÉRÉES\n"+list(decisions,"Aucune ligne explicitement marquée « Décision : » n'a été repérée.")+
+      "\n\n5. ACTIONS REPÉRÉES\n"+list(actions,"Aucune ligne explicitement marquée « Action : » ou « À faire : » n'a été repérée.")+
+      "\n\n6. POINTS EN ATTENTE\n"+list(pending,"À compléter.")+
+      "\n\nMéthode : repérage local des lignes explicitement étiquetées (objet, participants, décision, action, attente). Ce brouillon n'est pas une synthèse sémantique par IA. Le Coach doit vérifier chaque élément avant validation.");
+    setError("");setNotice("Brouillon préparé. Les éléments étiquetés ont été repérés localement ; vérifiez-les.");
   }
   async function saveMinutes(){
     const session=sessions.find(s=>s.id===selected);
     if(!session){setError("Choisissez une séance à laquelle rattacher le procès-verbal.");return;}
     setBusy(true);setError("");setNotice("");
-    const notes=(session.notes||"")+"\n\n"+minutes;
+    const marker="\n\n--- PROCÈS-VERBAL TANNAYT ---\n";
+    const base=(session.notes||"").split(marker)[0];
+    const notes=base+marker+minutes;
     const {error}=await supabase.from("trainer_sessions").update({notes}).eq("id",session.id).eq("workspace_id",workspace.id);
     setBusy(false);
     if(error){setError(error.message);return;}
