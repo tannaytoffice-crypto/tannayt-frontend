@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import PWAInstallPrompt from "./PWAInstallPrompt.jsx";
 
 export default function Storefront({supabase,slug}) {
   const [store,setStore]=useState(null),[products,setProducts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[cart,setCart]=useState({}),[buyer,setBuyer]=useState({name:"",phone:"",email:"",address:"",note:""}),[sending,setSending]=useState(false),[success,setSuccess]=useState("");
@@ -11,7 +12,7 @@ export default function Storefront({supabase,slug}) {
   async function order(e){e.preventDefault();setSending(true);setError("");const items=Object.entries(cart).map(([product_id,quantity])=>({product_id,quantity}));const {data,error:e1}=await supabase.rpc("create_coach_store_order",{p_slug:slug,p_buyer_name:buyer.name,p_buyer_phone:buyer.phone,p_buyer_email:buyer.email||null,p_delivery_address:buyer.address||null,p_note:buyer.note||null,p_items:items});setSending(false);if(e1){setError(e1.message);return;}setSuccess("Votre demande de commande a bien été envoyée. Référence : "+data);setCart({});setBuyer({name:"",phone:"",email:"",address:"",note:""});}
   if(loading)return <main style={{maxWidth:900,margin:"40px auto",padding:20,color:"#10243f"}}>Chargement de la boutique…</main>;
   if(error&&!store)return <main style={{maxWidth:700,margin:"60px auto",padding:24,textAlign:"center",color:"#10243f"}}><h1>Boutique indisponible</h1><p>{error}</p><a href="/">Visiter TANNAYT</a></main>;
-  return <main style={{minHeight:"100vh",background:"#fbfaf7",color:"#10243f",padding:"24px 16px 60px"}}>
+  return <><PWAInstallPrompt/><main style={{minHeight:"100vh",background:"#fbfaf7",color:"#10243f",padding:"24px 16px 60px"}}>
     <div style={{maxWidth:1050,margin:"0 auto"}}>
       <header style={{background:"linear-gradient(120deg,#10243f,#1b3a5d)",color:"#fff",padding:"32px 24px",borderRadius:16,border:"1px solid #c9a45c",marginBottom:26}}>
         <div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}>{store.logo_url&&<img src={store.logo_url} alt="" style={{width:72,height:72,objectFit:"cover",borderRadius:12,background:"#fff"}}/>}<div><small style={{letterSpacing:2,color:"#d8b66d"}}>BOUTIQUE INDÉPENDANTE</small><h1 style={{margin:"7px 0",fontSize:32}}>{store.store_name}</h1></div></div>
@@ -30,7 +31,7 @@ export default function Storefront({supabase,slug}) {
       </div>
       <footer style={{marginTop:35,textAlign:"center",fontSize:12,color:"#7b8793"}}>Boutique propulsée par TANNAYT · <a href="/" style={{color:"#9b793b"}}>En savoir plus</a></footer>
     </div>
-  </main>;
+  </main></>;
 }
 const buttonPrimary={border:0,borderRadius:8,background:"#10243f",color:"#fff",padding:"8px 12px",fontWeight:700};
 const buttonSecondary={border:"1px solid #d8d1c4",borderRadius:8,background:"#fff",color:"#10243f",padding:"6px 10px"};
