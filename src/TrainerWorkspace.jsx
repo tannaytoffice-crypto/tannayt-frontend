@@ -9,7 +9,7 @@ import CoachPublicProfileManager from "./CoachPublicProfileManager.jsx";
 export default function TrainerWorkspace({ supabase, user, onBack }) {
   const [workspace, setWorkspace] = useState(null);
   const [tab, setTab] = useState("dashboard");
-  const [data, setData] = useState({ students: [], courses: [], enrollments: [], payments: [], sessions: [], attendance: [], reminders: [] });
+  const [data, setData] = useState({ students: [], courses: [], enrollments: [], enrollmentRequests: [], payments: [], sessions: [], attendance: [], reminders: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -37,18 +37,18 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
     }
     const wid = membership.workspace_id;
     setWorkspace(ws);
-    const [s,c,e,p,se,a,r] = await Promise.all([
+    const [s,c,e,er,p,se,a,r] = await Promise.all([
       supabase.from("crm_contacts").select("id,full_name,phone,email,notes,status,marketing_consent,created_at").eq("workspace_id",wid).order("created_at",{ascending:false}),
       supabase.from("trainer_courses").select("*").eq("workspace_id",wid).order("created_at",{ascending:false}),
-      supabase.from("trainer_enrollments").select("*,crm_contacts:crm_contacts!trainer_enrollments_student_contact_id_workspace_id_fkey(id,full_name,phone),trainer_courses:trainer_courses!trainer_enrollments_course_id_workspace_id_fkey(title,price)").eq("workspace_id",wid).order("enrolled_at",{ascending:false}),
+      supabase.from("trainer_enrollments").select("*,crm_contacts:crm_contacts!trainer_enrollments_student_contact_id_workspace_id_fkey(id,full_name,phone),trainer_courses:trainer_courses!trainer_enrollments_course_id_workspace_id_fkey(title,price)").eq("workspace_id",wid).order("enrolled_at",{ascending:false}),\n      supabase.from("trainer_enrollment_requests").select("*,trainer_courses(title,price)").eq("workspace_id",wid).order("created_at",{ascending:false}),
       supabase.from("trainer_payments").select("*,trainer_enrollments!trainer_payments_enrollment_id_workspace_id_fkey(id,student_contact_id,crm_contacts:crm_contacts!trainer_enrollments_student_contact_id_workspace_id_fkey(full_name),trainer_courses:trainer_courses!trainer_enrollments_course_id_workspace_id_fkey(title))").eq("workspace_id",wid).order("created_at",{ascending:false}),
       supabase.from("trainer_sessions").select("*").eq("workspace_id",wid).order("starts_at",{ascending:true}),
       supabase.from("trainer_attendance").select("*,trainer_enrollments!trainer_attendance_enrollment_id_workspace_id_fkey(student_contact_id,crm_contacts:crm_contacts!trainer_enrollments_student_contact_id_workspace_id_fkey(full_name),trainer_courses:trainer_courses!trainer_enrollments_course_id_workspace_id_fkey(title))").eq("workspace_id",wid).order("marked_at",{ascending:false}).limit(100),
       supabase.from("trainer_reminders").select("*").eq("workspace_id",wid).order("due_at",{ascending:true})
     ]);
-    const failed = [s,c,e,p,se,a,r].find(x => x.error);
+    const failed = [s,c,e,er,p,se,a,r].find(x => x.error);
     if (failed) setError("Erreur de chargement : " + failed.error.message);
-    setData({ students:s.data||[], courses:c.data||[], enrollments:e.data||[], payments:p.data||[], sessions:se.data||[], attendance:a.data||[], reminders:r.data||[] });
+    setData({ students:s.data||[], courses:c.data||[], enrollments:e.data||[], enrollmentRequests:er.data||[], payments:p.data||[], sessions:se.data||[], attendance:a.data||[], reminders:r.data||[] });
     setLoading(false);
   }
   useEffect(() => { load(); }, [user?.id]);
@@ -79,11 +79,40 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
     if(err){setError(err.message);return;} setShowForm(false);setNotice("Enregistrement effectué.");await load();
   }
   async function update(table,id,values){const {error:err}=await supabase.from(table).update(values).eq("id",id).eq("workspace_id",workspace.id);if(err)setError(err.message);else await load();}
+  async function reviewEnrollmentRequest(request, decision){
+    if(!workspace?.id||!user?.id)return;
+    setBusy(true);setError("");setNotice("");
+    if(decision==="accepted"){
+      const {data:contact,error:contactError}=await supabase.from("crm_contacts").insert({
+        workspace_id:workspace.id,user_id:request.student_user_id,full_name:request.student_name,
+        email:request.student_email,phone:request.student_phone||null,status:"new",
+        notes:request.message||null,marketing_consent:false,followup_enabled:false
+      }).select("id").single();
+      if(contactError){setBusy(false);setError("Impossible d'enregistrer l'élève : "+contactError.message);return;}
+      const course=data.courses.find(c=>c.id===request.course_id);
+      const {error:enrollError}=await supabase.from("trainer_enrollments").insert({
+        workspace_id:workspace.id,student_contact_id:contact.id,course_id:request.course_id,
+        agreed_amount:Number(course?.price||0),currency:course?.currency||"GNF",status:"enrolled",
+        notes:"Inscription acceptée depuis une demande en ligne."
+      });
+      if(enrollError){
+        await supabase.from("crm_contacts").delete().eq("id",contact.id).eq("workspace_id",workspace.id);
+        setBusy(false);setError("L'élève n'a pas pu être inscrit : "+enrollError.message);return;
+      }
+    }
+    const {error:reviewError}=await supabase.from("trainer_enrollment_requests")
+      .update({status:decision,responded_at:new Date().toISOString()})
+      .eq("id",request.id).eq("workspace_id",workspace.id).eq("status","pending");
+    setBusy(false);
+    if(reviewError){setError("La demande n'a pas pu être mise à jour : "+reviewError.message);return;}
+    setNotice(decision==="accepted"?"Inscription acceptée et élève ajouté à votre liste.":"Demande refusée.");
+    await load();
+  }
   async function enroll(studentId,courseId){const course=data.courses.find(x=>x.id===courseId);const {error:err}=await supabase.from("trainer_enrollments").insert({workspace_id:workspace.id,student_contact_id:studentId,course_id:courseId,agreed_amount:Number(course?.price||0),currency:"GNF",status:"enrolled"});if(err)setError(err.message);else{setNotice("Inscription enregistrée.");await load();}}
   async function addPayment(enrollmentId,amount){const {error:err}=await supabase.from("trainer_payments").insert({workspace_id:workspace.id,enrollment_id:enrollmentId,amount:Number(amount),currency:"GNF",payment_method:"cash",status:"paid",paid_at:new Date().toISOString()});if(err)setError(err.message);else{setNotice("Paiement enregistré.");await load();}}
   async function createSessionAttendance(enrollmentId,status){if(!selectedSession){setError("Choisissez d'abord une séance.");return;}const {error:err}=await supabase.from("trainer_attendance").upsert({workspace_id:workspace.id,session_id:selectedSession,enrollment_id:enrollmentId,attendance_status:status,marked_at:new Date().toISOString()},{onConflict:"session_id,enrollment_id"});if(err)setError(err.message);else{setNotice("Présence enregistrée.");await load();}}
 
-  const tabs=[["dashboard","Vue générale"],["students","Élèves"],["courses","Formations"],["enrollments","Inscriptions"],["payments","Paiements"],["attendance","Présences"],["followups","Apprenants & relances"],["meetings","Réunions & PV"],["prospecting","Prospection IA"],["profile","Profil public"],["reminders","Rappels"],["store","Ma boutique (facultatif)"]];
+  const tabs=[["dashboard","Vue générale"],["students","Élèves"],["courses","Formations"],["requests","Demandes élèves"],["enrollments","Inscriptions"],["payments","Paiements"],["attendance","Présences"],["followups","Apprenants & relances"],["meetings","Réunions & PV"],["prospecting","Prospection IA"],["profile","Profil public"],["reminders","Rappels"],["store","Ma boutique (facultatif)"]];
   return <section className="section dashboard" style={{maxWidth:1180,margin:"0 auto",color:"#14243a"}}>
     <header style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><div className="eyebrow">TANNAYT · ESPACE COACH</div><h1 className="page-title">{workspace?.name||"Mon espace de travail"}</h1><p className="page-subtitle">Élèves, formations, inscriptions, paiements et suivi.</p></div>{onBack&&<button style={lightBtn} onClick={onBack}>Retour</button>}</header>
     {error&&<p role="alert" style={{color:"#a33"}}>{error}</p>}{notice&&<p role="status">{notice}</p>}
@@ -92,6 +121,7 @@ export default function TrainerWorkspace({ supabase, user, onBack }) {
       {tab==="dashboard"&&<><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:12}}>{[["Élèves",stats.students],["Formations actives",stats.courses],["Inscriptions",stats.enrollments],["Paiements reçus",money(stats.paid)],["Rappels ouverts",stats.reminders],["Absences",stats.absences]].map(([k,v])=><div key={k} style={panel}><small>{k}</small><h2>{v}</h2></div>)}</div><div style={panel}><h3>Rappels à traiter</h3>{data.reminders.filter(x=>x.status==="open").slice(0,8).map(x=><div key={x.id} style={row}><div><b>{x.title}</b><small style={{display:"block"}}>{date(x.due_at)} · {x.message||"Rappel"}</small></div><button style={lightBtn} onClick={()=>update("trainer_reminders",x.id,{status:"done"})}>Terminé</button></div>)}{!stats.reminders&&<p>Aucun rappel en attente.</p>}</div></>}
       {tab==="students"&&<div style={panel}><div style={row}><h3>Élèves / contacts</h3><button style={btn} onClick={()=>openForm("student")}>+ Ajouter un élève</button></div>{data.students.map(x=><div key={x.id} style={row}><div><b>{x.full_name}</b><small style={{display:"block"}}>{x.phone||x.email||"Coordonnées non renseignées"}</small></div><span>{x.status}</span></div>)}{!data.students.length&&<p>Aucun élève enregistré.</p>}</div>}
       {tab==="courses"&&<div style={panel}><div style={row}><h3>Formations</h3><button style={btn} onClick={()=>openForm("course")}>+ Créer une formation</button></div>{data.courses.map(x=><div key={x.id} style={row}><div><b>{x.title}</b><small style={{display:"block"}}>{money(x.price)}</small></div><button style={lightBtn} onClick={()=>update("trainer_courses",x.id,{status:x.status==="active"?"archived":"active"})}>{x.status==="active"?"Archiver":"Réactiver"}</button></div>)}{!data.courses.length&&<p>Aucune formation créée.</p>}</div>}
+      {tab==="requests"&&<div style={panel}><div style={row}><h3>Demandes d'inscription reçues</h3><button style={lightBtn} onClick={load}>Actualiser</button></div>{data.enrollmentRequests.map(x=><article key={x.id} style={{padding:"14px 0",borderBottom:"1px solid #eee8dc"}}><div style={row}><div><b>{x.student_name}</b><small style={{display:"block"}}>{x.student_email} · {x.student_phone||"Téléphone non renseigné"}</small><small style={{display:"block"}}>{x.trainer_courses?.title||"Formation"} · {money(x.trainer_courses?.price||0)}</small></div><b>{({pending:"En attente",accepted:"Acceptée",rejected:"Refusée",cancelled:"Annulée"})[x.status]||x.status}</b></div>{x.message&&<p style={{color:"#68746d"}}>{x.message}</p>}{x.status==="pending"&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button disabled={busy} style={btn} onClick={()=>reviewEnrollmentRequest(x,"accepted")}>Accepter l'inscription</button><button disabled={busy} style={lightBtn} onClick={()=>reviewEnrollmentRequest(x,"rejected")}>Refuser</button></div>}</article>)}{!data.enrollmentRequests.length&&<p>Aucune demande d'inscription reçue pour le moment.</p>}</div>}
       {tab==="enrollments"&&<div style={panel}><h3>Inscriptions</h3>{data.students.length&&data.courses.length?<div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}><select id="tw-student" defaultValue="" style={lightBtn}><option value="">Choisir un élève</option>{data.students.map(x=><option key={x.id} value={x.id}>{x.full_name}</option>)}</select><select id="tw-course" defaultValue="" style={lightBtn}><option value="">Choisir une formation</option>{data.courses.filter(x=>x.status==="active").map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select><button style={btn} onClick={()=>{const s=document.getElementById("tw-student").value,c=document.getElementById("tw-course").value;if(s&&c)enroll(s,c);else setError("Choisissez un élève et une formation.");}}>Inscrire</button></div>:<p>Ajoutez d'abord un élève et une formation.</p>}{data.enrollments.map(x=><div key={x.id} style={row}><div><b>{x.crm_contacts?.full_name||"Élève"}</b><small style={{display:"block"}}>{x.trainer_courses?.title} · {money(x.agreed_amount)}</small></div><select value={x.status} onChange={e=>update("trainer_enrollments",x.id,{status:e.target.value})} style={lightBtn}><option value="lead">Prospect</option><option value="enrolled">Inscrit</option><option value="completed">Terminé</option><option value="cancelled">Annulé</option></select></div>)}</div>}
       {tab==="payments"&&<div style={panel}><h3>Paiements</h3>{data.enrollments.filter(x=>x.status!=="cancelled").map(x=><div key={x.id} style={row}><div><b>{x.crm_contacts?.full_name||"Élève"}</b><small style={{display:"block"}}>{x.trainer_courses?.title} · {money(x.agreed_amount)}</small></div><button style={lightBtn} onClick={()=>{const amount=window.prompt("Montant reçu (GNF)");if(amount&&Number(amount)>0)addPayment(x.id,amount);}}>Ajouter paiement</button></div>)}<h4>Historique</h4>{data.payments.map(x=><p key={x.id}>{money(x.amount)} · {x.status} · {date(x.paid_at)}</p>)}</div>}
       {tab==="attendance"&&<div style={panel}><div style={row}><h3>Présences</h3><button style={btn} onClick={()=>openForm("session",{course_id:data.courses[0]?.id||""})}>+ Créer une séance</button></div><label>Séance : <select value={selectedSession} onChange={e=>setSelectedSession(e.target.value)} style={lightBtn}><option value="">Choisir une séance</option>{data.sessions.map(x=><option key={x.id} value={x.id}>{x.title} — {date(x.starts_at)}</option>)}</select></label>{data.enrollments.filter(x=>x.status==="enrolled").map(x=><div key={x.id} style={row}><b>{x.crm_contacts?.full_name||"Élève"}</b><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{[["present","Présent"],["absent","Absent"],["late","Retard"],["excused","Excusé"]].map(([v,label])=><button key={v} style={lightBtn} onClick={()=>createSessionAttendance(x.id,v)}>{label}</button>)}</div></div>)}<h4>Historique récent</h4>{data.attendance.map(x=><p key={x.id}>{x.trainer_enrollments?.crm_contacts?.full_name||"Élève"} · {x.attendance_status} · {date(x.marked_at)}</p>)}</div>}
