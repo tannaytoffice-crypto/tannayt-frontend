@@ -22,6 +22,7 @@ export default function LiaPersonalAdmin({ supabase, user, toast }) {
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [editingContactId, setEditingContactId] = useState(null);
   const [contact, setContact] = useState({ display_name: "", identifiers: "", relationship: "", context_notes: "", response_instructions: "", preferred_tone: "default", auto_reply_allowed: false });
   const [channel, setChannel] = useState({ channel: "whatsapp_business", account_label: "WhatsApp Business principal", phone_number: "+224 622 145 556" });
 
@@ -45,6 +46,7 @@ export default function LiaPersonalAdmin({ supabase, user, toast }) {
   async function saveSettings(e) {
     e.preventDefault();
     if (!user?.id) return;
+    if (Number(settings.min_response_delay_seconds) > Number(settings.max_response_delay_seconds)) return toast?.("Le délai minimum doit être inférieur ou égal au délai maximum.");
     setSaving(true);
     const { error } = await supabase.from("pdg_lia_settings").update({
       assistant_name: settings.assistant_name,
@@ -66,14 +68,26 @@ export default function LiaPersonalAdmin({ supabase, user, toast }) {
     if (error) return toast?.("Enregistrement impossible : " + error.message);
     toast?.("Consignes de Lia enregistrées.");
   }
-  async function addContact(e) {
+  function resetContactForm() {
+    setEditingContactId(null);
+    setContact({ display_name: "", identifiers: "", relationship: "", context_notes: "", response_instructions: "", preferred_tone: "default", auto_reply_allowed: false });
+  }
+  function editContact(c) {
+    setEditingContactId(c.id);
+    setContact({ display_name: c.display_name || "", identifiers: Array.isArray(c.identifiers) ? c.identifiers.join(", ") : (c.identifiers || ""), relationship: c.relationship || "", context_notes: c.context_notes || "", response_instructions: c.response_instructions || "", preferred_tone: c.preferred_tone || "default", auto_reply_allowed: Boolean(c.auto_reply_allowed) });
+  }
+  async function saveContact(e) {
     e.preventDefault();
     if (!user?.id || !contact.display_name.trim()) return;
     const payload = { ...contact, owner_id: user.id, identifiers: contact.identifiers.split(",").map(x => x.trim()).filter(Boolean) };
-    const { error } = await supabase.from("pdg_lia_contacts").insert(payload);
+    const query = editingContactId
+      ? supabase.from("pdg_lia_contacts").update(payload).eq("id", editingContactId).eq("owner_id", user.id)
+      : supabase.from("pdg_lia_contacts").insert(payload);
+    const { error } = await query;
     if (error) return toast?.("Fiche non enregistrée : " + error.message);
-    setContact({ display_name: "", identifiers: "", relationship: "", context_notes: "", response_instructions: "", preferred_tone: "default", auto_reply_allowed: false });
-    await load(); toast?.("Fiche personnelle ajoutée.");
+    const wasEditing = Boolean(editingContactId);
+    resetContactForm();
+    await load(); toast?.(wasEditing ? "Fiche personnelle modifiée." : "Fiche personnelle ajoutée.");
   }
   async function removeContact(id) {
     const { error } = await supabase.from("pdg_lia_contacts").delete().eq("id", id).eq("owner_id", user.id);
@@ -111,16 +125,16 @@ export default function LiaPersonalAdmin({ supabase, user, toast }) {
     <div className="panel">
       <div className="panel-heading"><h2>Mémoire des personnes</h2><span className="status-pill">{contacts.length} fiche(s)</span></div>
       <p className="muted">Ajoute Kayesjatou, Mamadou et les personnes que Lia doit reconnaître. Ces notes restent privées dans ton espace PDG.</p>
-      <form className="form-stack" onSubmit={addContact}>
+      <form className="form-stack" onSubmit={saveContact}>
         <label className="field"><span>Nom de la personne</span><input required value={contact.display_name} onChange={e=>setContact({...contact,display_name:e.target.value})} placeholder="Ex. Kayesjatou"/></label>
         <label className="field"><span>Numéro(s) ou identifiant(s), séparés par des virgules</span><input value={contact.identifiers} onChange={e=>setContact({...contact,identifiers:e.target.value})} placeholder="+224…"/></label>
         <label className="field"><span>Relation avec cette personne</span><input value={contact.relationship} onChange={e=>setContact({...contact,relationship:e.target.value})} placeholder="Amie, client, partenaire…"/></label>
         <label className="field"><span>Informations et contexte à connaître</span><textarea rows="3" value={contact.context_notes} onChange={e=>setContact({...contact,context_notes:e.target.value})}/></label>
         <label className="field"><span>Consignes particulières pour lui répondre</span><textarea rows="3" value={contact.response_instructions} onChange={e=>setContact({...contact,response_instructions:e.target.value})}/></label>
         <label className="checkline"><input type="checkbox" checked={contact.auto_reply_allowed} onChange={e=>setContact({...contact,auto_reply_allowed:e.target.checked})}/> Autoriser les réponses automatiques pour cette personne (uniquement catégories simples).</label>
-        <button className="small-action" type="submit">Ajouter cette fiche</button>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="small-action" type="submit">{editingContactId ? "Enregistrer les modifications" : "Ajouter cette fiche"}</button>{editingContactId && <button className="outline-btn compact" type="button" onClick={resetContactForm}>Annuler</button>}</div>
       </form>
-      {contacts.map(c=><div className="data-row" key={c.id}><div><b>{c.display_name}</b><small>{c.relationship || "Relation non précisée"} · {c.context_notes || "Aucun contexte ajouté"}</small></div><button className="small-action" onClick={()=>removeContact(c.id)}>Supprimer</button></div>)}
+      {contacts.map(c=><div className="data-row" key={c.id}><div><b>{c.display_name}</b><small>{c.relationship || "Relation non précisée"} · {c.context_notes || "Aucun contexte ajouté"}</small></div><div className="row-actions"><button className="small-action" onClick={()=>editContact(c)}>Modifier</button><button className="small-action" onClick={()=>removeContact(c.id)}>Supprimer</button></div></div>)}
     </div>
     <div className="panel">
       <div className="panel-heading"><h2>Comptes de communication</h2><span className="status-pill">{channels.length} compte(s)</span></div>
