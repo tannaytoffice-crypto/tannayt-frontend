@@ -194,6 +194,7 @@ function App() {
   const [requests, setRequests] = useState([]);
   const [projects, setProjects] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [orders, setOrders] = useState([]);
   const [page, setPage] = useState("home");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -222,7 +223,7 @@ function App() {
 
   useEffect(() => {
     if (session?.user) loadPrivate(session.user);
-    else { setProfile(null); setRequests([]); setProjects([]); setNotifications([]); }
+    else { setProfile(null); setRequests([]); setProjects([]); setNotifications([]); setOrders([]); }
   }, [session]);
 
   async function loadPublic() {
@@ -248,11 +249,13 @@ function App() {
     const [r, pr, n] = await Promise.all([
       requestsQuery,
       supabase.from("client_projects").select("*, client_requests(title)").order("created_at", { ascending: false }),
-      supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8)
+      supabase.from("notifications").select("*").order("created_at", { ascending: false }).limit(8),
+      supabase.from("coach_store_orders").select("id,buyer_name,total_amount,currency,status,created_at,coach_stores(store_name),coach_store_order_items(product_title,quantity,line_total)").eq("buyer_user_id", user.id).order("created_at", { ascending: false }).limit(50)
     ]);
     if (!r.error) setRequests(r.data || []);
     if (!pr.error) setProjects(pr.data || []);
     if (!n.error) setNotifications(n.data || []);
+    if (!arguments[0]?.id) setOrders([]);
   }
 
   function toast(msg) { setNotice(msg); window.setTimeout(() => setNotice(""), 4200); }
@@ -293,7 +296,7 @@ function App() {
       {page==="formations" && <Catalog title="Formations pratiques" subtitle="Développez vos compétences et passez de la connaissance à l'action." items={formations} kind="formation" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="workflows" && <Catalog title="Solutions & automatisations" subtitle="Des outils et processus adaptés à vos opérations." items={workflows} kind="workflow" onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
             {page==="coach" && session && profile?.role==="trainer" && <CoachWorkspace supabase={supabase} user={session.user} onBack={()=>setPage("home")}/>}
-      {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} projects={projects} notifications={notifications} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
+      {page==="account" && session && <ClientArea requests={requests.filter(r=>r.user_id===session.user.id)} projects={projects} notifications={notifications} orders={orders} user={session.user} onRefresh={()=>loadPrivate(session.user)} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/>}
       {page.startsWith("domaine-") && <Domain index={Number(page.slice(8))} services={services} formations={formations} workflows={workflows} onRequest={(s)=>{setSelectedService(s);setRequestOpen(true)}}/>}
       {page==="pdg" && <><PdgPresentation supabase={supabase} onRequest={()=>{setSelectedService(null);setRequestOpen(true)}}/><PdgSpace isPdg={!!session&&isPdg}/></>}
       {page==="admin" && session && isPdg && <AdminArea services={services} formations={formations} requests={requests} projects={projects} onRefresh={async()=>{await loadPublic();await loadPrivate(session.user)}} toast={toast} user={session.user}/>}
@@ -563,7 +566,7 @@ function RequestModal({services,close,selected,user,onLogin,toast}) {
   </Modal>;
 }
 
-function ClientArea({requests,projects,notifications,user,onRefresh,onRequest}) {
+function ClientArea({requests,projects,notifications,orders,user,onRefresh,onRequest}) {
   const [updates,setUpdates]=useState({});
   async function loadUpdates(id) { const {data}=await supabase.from("client_project_updates").select("*").eq("project_id",id).order("created_at",{ascending:false}); setUpdates(p=>({...p,[id]:data||[]})); }
   return <section className="section dashboard"><div className="eyebrow">ESPACE CLIENT</div><h1 className="page-title">Bonjour, bienvenue.</h1><p className="page-subtitle">{user.email} · Retrouvez ici vos échanges avec TANNAYT.</p>
@@ -572,6 +575,8 @@ function ClientArea({requests,projects,notifications,user,onRefresh,onRequest}) 
       {requests.length?requests.map(r=><div className="data-row" key={r.id}><div><b>{r.title}</b><small>{new Date(r.created_at).toLocaleDateString("fr-FR")}</small></div><span className="status-pill">{statusLabel(r.status)}</span></div>):<p className="muted">Vous n’avez pas encore envoyé de demande.</p>}
     </div><div className="panel"><div className="panel-heading"><h2>Mes projets</h2></div>
       {projects.length?projects.map(p=><div className="project-row" key={p.id}><div className="row-between"><b>{p.title}</b><span>{p.progress||0}%</span></div><div className="progress"><i style={{width:`${Math.max(0,Math.min(100,p.progress||0))}%`}}/></div><div className="row-between muted"><small>{statusLabel(p.status)}</small><button className="link-button" onClick={()=>loadUpdates(p.id)}>Voir les mises à jour</button></div>{updates[p.id]?.map(u=><p className="update-note" key={u.id}>{u.message}</p>)}</div>):<p className="muted">Aucun projet n’est encore associé à votre compte.</p>}
+    </div><div className="panel"><div className="panel-heading"><h2>Mes commandes</h2></div>
+      {orders.length?orders.map(o=><div className="data-row" key={o.id}><div><b>{o.coach_stores?.store_name||"Boutique Coach"}</b><small>{new Date(o.created_at).toLocaleDateString("fr-FR")} · {o.coach_store_order_items?.map(i=>i.quantity+" × "+i.product_title).join(", ")}</small></div><div><span className="status-pill">{statusLabel(o.status)}</span><b style={{display:"block",textAlign:"right",marginTop:6}}>{money(o.total_amount)} {o.currency}</b></div></div>):<p className="muted">Aucune commande associée à ce compte pour le moment.</p>}
     </div></div>
   </section>;
 }
