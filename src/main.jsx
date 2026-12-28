@@ -702,19 +702,26 @@ function FormationOrdersPanel({orders,access}) {
 }
 
 function FormationPaymentsAdmin({toast,onRefresh}) {
-  const [settings,setSettings]=useState({orange_money_number:"",account_holder:"",instructions:"",active:false});
+  const [settings,setSettings]=useState({orange_money_number:"",mobile_money_number:"",account_holder:"",instructions:"",active:false});
   const [orders,setOrders]=useState([]),[busy,setBusy]=useState(false),[info,setInfo]=useState("");
   async function load(){
     const [s,o]=await Promise.all([supabase.from("formation_payment_settings").select("*").eq("id",1).maybeSingle(),supabase.from("formation_orders").select("*").order("created_at",{ascending:false}).limit(100)]);
-    if(s.data)setSettings(s.data);
+    if(s.error){setInfo("Lecture des numéros impossible : "+s.error.message);}
+    else if(s.data){setSettings(s.data);}
     if(o.error){setInfo("Lecture des commandes impossible : "+o.error.message);return;}
     setOrders(o.data||[]);
   }
   useEffect(()=>{load();},[]);
   async function saveSettings(e){
     e.preventDefault();setBusy(true);setInfo("");
-    const {error}=await supabase.from("formation_payment_settings").upsert({...settings,id:1,updated_at:new Date().toISOString()});
-    setBusy(false);if(error){setInfo("Enregistrement impossible : "+error.message);return;}setInfo("Instructions Orange Money enregistrées.");
+    const payload={id:1,orange_money_number:(settings.orange_money_number||"").replace(/\\s+/g,""),mobile_money_number:(settings.mobile_money_number||"").replace(/\\s+/g,""),account_holder:settings.account_holder||null,instructions:settings.instructions||null,active:!!settings.active,updated_at:new Date().toISOString()};
+    const {error}=await supabase.from("formation_payment_settings").upsert(payload,{onConflict:"id"});
+    if(error){setBusy(false);setInfo("Enregistrement impossible : "+error.message);return;}
+    const {data:verified,error:readError}=await supabase.from("formation_payment_settings").select("*").eq("id",1).single();
+    setBusy(false);
+    if(readError){setInfo("Enregistré, mais relecture impossible : "+readError.message);return;}
+    setSettings(verified);
+    setInfo("✓ Numéros de paiement enregistrés et relus depuis la base TANNAYT.");
   }
   async function decide(order,approve){
     if(!window.confirm(approve?"Confirmer que l’argent est bien reçu et débloquer cette offre ?":"Refuser cette déclaration de paiement ?"))return;
@@ -722,8 +729,8 @@ function FormationPaymentsAdmin({toast,onRefresh}) {
     const {error}=await supabase.rpc(approve?"confirm_formation_payment":"reject_formation_payment",{p_order_id:order.id,...(!approve?{p_reason:"Paiement non confirmé après vérification."}:{})});
     setBusy(false);if(error){setInfo(error.message);return;}setInfo(approve?"Paiement confirmé : accès débloqué.":"Paiement refusé.");await load();await onRefresh();
   }
-  return <div className="panel"><h2>Paiements Orange Money · formations</h2>
-    <form className="form-stack" onSubmit={saveSettings}><Field label="Numéro Orange Money personnel" value={settings.orange_money_number||""} onChange={v=>setSettings(s=>({...s,orange_money_number:v}))} required/><Field label="Nom du titulaire (facultatif)" value={settings.account_holder||""} onChange={v=>setSettings(s=>({...s,account_holder:v}))}/><label className="field"><span>Instructions à afficher aux clients</span><textarea rows="3" value={settings.instructions||""} onChange={e=>setSettings(s=>({...s,instructions:e.target.value}))}/></label><label className="checkline"><input type="checkbox" checked={!!settings.active} onChange={e=>setSettings(s=>({...s,active:e.target.checked}))}/><span>Activer l’affichage du paiement Orange Money</span></label><button className="solid-btn" disabled={busy}>{busy?"Enregistrement…":"Enregistrer les paramètres"}</button></form>
+  return <div className="panel"><h2>Moyens de paiement TANNAYT</h2>
+    <form className="form-stack" onSubmit={saveSettings}><Field label="Orange Money — deuxième compte" value={settings.orange_money_number||""} onChange={v=>setSettings(s=>({...s,orange_money_number:v}))} required/><Field label="Mobile Money — numéro marchand" value={settings.mobile_money_number||""} onChange={v=>setSettings(s=>({...s,mobile_money_number:v}))} required/><Field label="Nom du titulaire (facultatif)" value={settings.account_holder||""} onChange={v=>setSettings(s=>({...s,account_holder:v}))}/><label className="field"><span>Instructions à afficher aux clients</span><textarea rows="3" value={settings.instructions||""} onChange={e=>setSettings(s=>({...s,instructions:e.target.value}))}/></label><label className="checkline"><input type="checkbox" checked={!!settings.active} onChange={e=>setSettings(s=>({...s,active:e.target.checked}))}/><span>Activer l’affichage du paiement Orange Money</span></label><button className="solid-btn" disabled={busy}>{busy?"Enregistrement…":"Enregistrer les paramètres"}</button></form>
     {info&&<p role="status">{info}</p>}<hr/><div className="panel-heading"><h3>Déclarations de paiement</h3><button className="small-action" onClick={load}>Actualiser</button></div>
     {orders.length?orders.map(o=><article className="data-row" key={o.id} style={{display:"block"}}><div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><div><b>{o.title_snapshot}</b><small>{o.buyer_name||o.buyer_email||"Client"}</small><small>{o.buyer_email||"E-mail non renseigné"} · {o.buyer_phone||"Téléphone non renseigné"}</small><small>{money(o.amount)} {o.currency}</small><small>Référence : {o.payment_reference||"Non fournie"}</small>{o.payment_note&&<small>Note : {o.payment_note}</small>}</div><span className="status-pill">{({pending_payment:"À payer",payment_submitted:"À vérifier",paid:"Payé",rejected:"Refusé",cancelled:"Annulé"})[o.status]||o.status}</span></div>
       {o.status==="payment_submitted"&&<div className="row-actions" style={{marginTop:10}}><button className="solid-btn" disabled={busy} onClick={()=>decide(o,true)}>Paiement reçu · débloquer</button><button className="outline-btn" disabled={busy} onClick={()=>decide(o,false)}>Refuser</button></div>}</article>):<p className="muted">Aucune commande enregistrée.</p>}
