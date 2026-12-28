@@ -2,7 +2,7 @@ import React,{useEffect,useState} from "react";
 
 const money=n=>new Intl.NumberFormat("fr-FR").format(Number(n||0))+" GNF";
 
-export default function EbookCatalog({supabase,onRequest}) {
+export default function EbookCatalog({supabase,onNavigate}) {
   const [books,setBooks]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selected,setSelected]=useState(null);
   async function load(){
     setLoading(true);setError("");
@@ -18,8 +18,8 @@ export default function EbookCatalog({supabase,onRequest}) {
     <h1 className="page-title">Nos e-books</h1>
     <p className="page-subtitle">Des guides pratiques pour entreprendre, mieux gérer son activité et développer ses compétences.</p>
     <div style={{display:"flex",gap:10,flexWrap:"wrap",marginBottom:24}}>
-      <button className="outline-btn compact" onClick={()=>window.dispatchEvent(new CustomEvent("tannayt:navigate",{detail:"services"}))}>Services d'automatisation</button>
-      <button className="outline-btn compact" onClick={()=>window.dispatchEvent(new CustomEvent("tannayt:navigate",{detail:"formations"}))}>Formations</button>
+      <button className="outline-btn compact" onClick={()=>onNavigate?.("services")}>Services d'automatisation</button>
+      <button className="outline-btn compact" onClick={()=>onNavigate?.("formations")}>Formations</button>
     </div>
     {error&&<p role="alert" style={{color:"#a33"}}>{error}</p>}
     {loading?<p>Chargement des e-books…</p>:books.length?<div className="cards-grid">
@@ -40,7 +40,7 @@ export default function EbookCatalog({supabase,onRequest}) {
       {!!selected.learning_outcomes?.length&&<><h3>Ce que vous allez apprendre</h3><ul>{selected.learning_outcomes.map((x,i)=><li key={i}>{x}</li>)}</ul></>}
       {!!selected.table_of_contents?.length&&<><h3>Sommaire</h3><ol>{selected.table_of_contents.map((x,i)=><li key={i}>{typeof x==="string"?x:(x.title||JSON.stringify(x))}</li>)}</ol></>}
       {selected.manuscript?.trim()?<div style={{borderTop:"1px solid #e7e1d5",marginTop:18,paddingTop:18}}><h3>Lecture</h3><div style={{whiteSpace:"pre-wrap",lineHeight:1.85,color:"#34465d",maxHeight:"52vh",overflowY:"auto"}}>{selected.manuscript}</div></div>:<p className="muted">Le texte intégral de cet e-book n'est pas encore disponible.</p>}
-      <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginTop:20}}><b>{selected.promotional_price!=null?money(selected.promotional_price):Number(selected.price)>0?money(selected.price):"Gratuit"}</b><button className="solid-btn" onClick={()=>onRequest?.({id:selected.id,title:selected.title,kind:"ebook"})}>Demander des informations</button></div>
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginTop:20}}><b>{selected.promotional_price!=null?money(selected.promotional_price):Number(selected.price)>0?money(selected.price):"Gratuit"}</b><button className="outline-btn compact" onClick={()=>setSelected(null)}>Fermer la lecture</button></div>
     </article></div>}
   </section>;
 }
