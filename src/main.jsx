@@ -714,7 +714,7 @@ function FormationPaymentsAdmin({toast,onRefresh}) {
   useEffect(()=>{load();},[]);
   async function saveSettings(e){
     e.preventDefault();setBusy(true);setInfo("");
-    const payload={id:1,orange_money_number:(settings.orange_money_number||"").replace(/\\s+/g,""),mobile_money_number:(settings.mobile_money_number||"").replace(/\\s+/g,""),account_holder:settings.account_holder||null,instructions:settings.instructions||null,active:!!settings.active,updated_at:new Date().toISOString()};
+    const payload={id:1,orange_money_number:(settings.orange_money_number||"").replace(/\s+/g,""),mobile_money_number:(settings.mobile_money_number||"").replace(/\s+/g,""),account_holder:settings.account_holder||null,instructions:settings.instructions||null,active:!!settings.active,updated_at:new Date().toISOString()};
     const {error}=await supabase.from("formation_payment_settings").upsert(payload,{onConflict:"id"});
     if(error){setBusy(false);setInfo("Enregistrement impossible : "+error.message);return;}
     const {data:verified,error:readError}=await supabase.from("formation_payment_settings").select("*").eq("id",1).single();
