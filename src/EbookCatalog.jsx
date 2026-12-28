@@ -27,7 +27,7 @@ export default function EbookCatalog({supabase,onNavigate}) {
         {book.cover_url?<img className="offer-image" src={book.cover_url} alt={"Couverture : "+book.title}/>:<div className="offer-image placeholder">TANNAYT · E-BOOK</div>}
         <div className="offer-content">
           <div className="offer-meta"><span>{book.collection||"E-book TANNAYT"}</span>{book.featured&&<span className="featured">À découvrir</span>}</div>
-          <h3>{book.title}</h3>{book.subtitle&&<b style={{fontSize:12,color:"#66758a"}}>{book.subtitle}</b>}
+          <h3>{book.title}</h3><small style={{display:"block",color:"#9b793b",fontWeight:700,marginBottom:7}}>Auteur : le PDG de TANNAYT</small>{book.subtitle&&<b style={{fontSize:12,color:"#66758a"}}>{book.subtitle}</b>}
           <p>{book.description||"Un guide pratique pour passer à l'action."}</p>
           {book.audience&&<small style={{display:"block",color:"#718096",margin:"8px 0"}}>Public : {book.audience}</small>}
           <div className="offer-bottom"><div>{book.promotional_price!=null?<><del>{money(book.price)}</del><b>{money(book.promotional_price)}</b></>:<b>{Number(book.price)>0?money(book.price):"Gratuit"}</b>}</div><button className="round-arrow" onClick={()=>setSelected(book)} aria-label={"Voir "+book.title}>→</button></div>
@@ -35,7 +35,7 @@ export default function EbookCatalog({supabase,onNavigate}) {
       </article>)}
     </div>:<div className="empty-state"><div className="empty-icon">↗</div><h3>Les e-books arrivent progressivement</h3><p>Les livres seront visibles ici après finalisation et publication par la direction TANNAYT.</p></div>}
     {selected&&<div className="modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setSelected(null)}><article className="modal" style={{width:"min(100%,760px)"}}>
-      <button className="modal-close" onClick={()=>setSelected(null)}>×</button><div className="modal-kicker">E-BOOK TANNAYT</div><h2>{selected.title}</h2>{selected.subtitle&&<p className="muted">{selected.subtitle}</p>}
+      <button className="modal-close" onClick={()=>setSelected(null)}>×</button><div className="modal-kicker">E-BOOK TANNAYT</div><h2>{selected.title}</h2><p style={{fontSize:11,fontWeight:700,color:"#9b793b"}}>Auteur : le PDG de TANNAYT</p>{selected.subtitle&&<p className="muted">{selected.subtitle}</p>}
       <p style={{whiteSpace:"pre-wrap",lineHeight:1.8,color:"#526176"}}>{selected.description}</p>
       {!!selected.learning_outcomes?.length&&<><h3>Ce que vous allez apprendre</h3><ul>{selected.learning_outcomes.map((x,i)=><li key={i}>{x}</li>)}</ul></>}
       {!!selected.table_of_contents?.length&&<><h3>Sommaire</h3><ol>{selected.table_of_contents.map((x,i)=><li key={i}>{typeof x==="string"?x:(x.title||JSON.stringify(x))}</li>)}</ol></>}
