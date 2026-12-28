@@ -46,11 +46,10 @@ export default function CoachClientOversight({ supabase }) {
       if(failed) setError("Certaines statistiques Coach ne sont pas accessibles : "+failed.error.message);
       setDetails({workspace,courses:courses.data||[],enrollments:enrollments.data||[],requests:requests.data||[],attendance:attendance.data||[],sessions:sessions.data||[],payments:payments.data||[]});
     } else {
-      const [orders,access,requests,projects,notifications]=await Promise.all([
+      const [orders,access,requests,notifications]=await Promise.all([
         supabase.from("formation_orders").select("id,title_snapshot,amount,currency,status,created_at").eq("user_id",person.id).order("created_at",{ascending:false}).limit(100),
         supabase.from("formation_access").select("id,granted_at,formations(title)").eq("user_id",person.id).order("granted_at",{ascending:false}).limit(100),
         supabase.from("client_requests").select("id,title,status,created_at,preferred_channel").eq("user_id",person.id).order("created_at",{ascending:false}).limit(100),
-        supabase.from("client_projects").select("id,title,status,progress,created_at,updated_at,due_at").eq("request_id", "00000000-0000-0000-0000-000000000000").limit(1),
         supabase.from("notifications").select("id,title,type,is_read,created_at").eq("user_id",person.id).order("created_at",{ascending:false}).limit(100)
       ]);
       // Les projets sont rattachés aux demandes ; on les récupère via les identifiants de demandes du client.
